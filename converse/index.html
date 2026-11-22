@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Converse: a real-time voice agent, built by hand — Zahid Sarker</title>
-<meta name="description" content="Case study: a hand-built real-time voice pipeline (turn detection, barge-in, Whisper, Kokoro) hardened over five live sessions. In three of the five bugs, the root cause wasn't the first hypothesis.">
+<title>Converse: a real-time voice agent, built by hand, then moved to Pipecat — Zahid Sarker</title>
+<meta name="description" content="Case study: a real-time voice pipeline (turn detection, barge-in, Whisper, Kokoro) built by hand, hardened over five live sessions, then moved to Pipecat. In three of the five bugs, the root cause wasn't the first hypothesis.">
 <link rel="canonical" href="https://zahid-sarker-7.github.io/converse/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Zahid Sarker">
 <meta property="og:url" content="https://zahid-sarker-7.github.io/converse/">
-<meta property="og:title" content="Converse: a real-time voice agent, built by hand">
-<meta property="og:description" content="Turn detection, barge-in, STT → LLM → TTS over WebSockets, $0 to run. Five live sessions; three root causes weren't the first hypothesis.">
+<meta property="og:title" content="Converse: a real-time voice agent, built by hand, then moved to Pipecat">
+<meta property="og:description" content="Turn detection, barge-in, STT → LLM → TTS, $0 to run. Built by hand, hardened over five live sessions, then moved to Pipecat.">
 <meta property="og:image" content="https://zahid-sarker-7.github.io/img/og-converse.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Converse case study title card on a blueprint grid">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Converse: a real-time voice agent, built by hand">
+<meta name="twitter:title" content="Converse: a real-time voice agent, built by hand, then moved to Pipecat">
 <meta name="twitter:description" content="Five live sessions; three root causes weren't the first hypothesis.">
 <meta name="twitter:image" content="https://zahid-sarker-7.github.io/img/og-converse.png">
 <meta name="theme-color" content="#0d2a4a">
@@ -49,12 +49,12 @@
 <header>
   <span class="k type">Case study 01 · Real-time voice agent</span>
   <h1><span><i>Converse</i></span></h1>
-  <p class="lede fade">Talk to an in-character AI interviewer, interrupt it mid-sentence, and get a scorecard that quotes your own words back to you. <b>I built the voice pipeline by hand</b>, then hardened it over <b>five live sessions</b>. In three of the five bugs, the root cause wasn't my first hypothesis.</p>
+  <p class="lede fade">Talk to an in-character AI interviewer, interrupt it mid-sentence, and get a scorecard that quotes your own words back to you. <b>I built the voice pipeline by hand</b> and hardened it over <b>five live sessions</b>. In three of the five bugs, the root cause wasn't my first hypothesis. Then I <b>moved it to Pipecat</b>, keeping my brain, judge and metrics.</p>
   <div class="meta glass stagger">
     <div><span>Role</span>Solo: design, build, test</div>
     <div><span>Timeline</span>Aug – Nov 2026</div>
-    <div><span>Stack</span>FastAPI · LangGraph · WebSockets · Next.js</div>
-    <div><span>Status</span>v0.2 tagged · moving to Pipecat</div>
+    <div><span>Stack</span>FastAPI · LangGraph · Pipecat · Next.js</div>
+    <div><span>Status</span>On Pipecat · hand-built v0.2 tagged</div>
   </div>
 </header>
 
@@ -128,7 +128,7 @@
     </svg>
     </div>
     <p class="hint">← scroll the diagram →</p>
-    <figcaption><b>fig. 2</b> · Voice is just another transport in front of the same LangGraph brain, so text and voice share one conversation and one judge. All voice models run locally on onnxruntime, with no torch and no GPU. Only STT and the LLM call Groq.</figcaption>
+    <figcaption><b>fig. 2</b> · Voice is just another transport in front of the same LangGraph brain, so text and voice share one conversation and one judge. Pipecat runs the stages; the brain plugs in as a custom frame processor. All voice models run locally on onnxruntime, with no torch and no GPU. Only STT and the LLM call Groq.</figcaption>
   </figure>
 </section>
 
@@ -138,7 +138,8 @@
   <table class="t glass">
     <thead><tr><th>Decision</th><th>Chose</th><th>Over</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td data-k="Decision">Voice transport</td><td data-k="Chose">Own WebSocket pipeline behind ports</td><td data-k="Over">LiveKit / Pipecat</td><td data-k="Why">Building the loop by hand was the point: audio formats, turn-taking, barge-in, and the latency budget, all visible. Now that I understand it, I'm moving it to Pipecat.</td></tr>
+      <tr><td data-k="Decision">Voice transport</td><td data-k="Chose">Hand-built WebSocket pipeline first, then Pipecat</td><td data-k="Over">Starting on a framework</td><td data-k="Why">Building the loop by hand was the point: audio formats, turn-taking, barge-in, and the latency budget, all visible. Once I understood it, re-owning that plumbing had little value, so I moved it to Pipecat.</td></tr>
+      <tr><td data-k="Decision">Framework</td><td data-k="Chose">Pipecat</td><td data-k="Over">LiveKit Agents · Vapi / Retell</td><td data-k="Why">Python pipelines with full provider control, and my LangGraph brain drops in as one processor. LiveKit's strengths are telephony and multi-party calls; managed platforms cost more per minute and hide the stages.</td></tr>
       <tr><td data-k="Decision">Turn detection</td><td data-k="Chose">Silero VAD + Smart-Turn v3</td><td data-k="Over">A silence timeout</td><td data-k="Why">VAD answers "is this speech?" and Smart-Turn answers "is the thought finished?", so it waits through "let me think…" pauses. Local ONNX, about 1 ms plus 15 ms.</td></tr>
       <tr><td data-k="Decision">Speech-to-text</td><td data-k="Chose">Groq whisper-large-v3-turbo</td><td data-k="Over">Deepgram (paid) · browser Web Speech</td><td data-k="Why">Free tier with word timestamps, which the delivery metrics need. Web Speech has no word timings.</td></tr>
       <tr><td data-k="Decision">Text-to-speech</td><td data-k="Chose">Kokoro via kokoro-onnx (int8)</td><td data-k="Over">Piper · the official kokoro package</td><td data-k="Why">Apache-2.0, local, ~0.5 s to first audio, ~5× realtime on CPU. Piper's active fork is GPL-3.0, and the official package doesn't build on Python 3.14.</td></tr>
@@ -195,7 +196,7 @@
   <div class="sec rv"><h2 id="r-h"><small>05 · Results</small>What it does now</h2></div>
   <div class="results stagger">
     <div class="glass lift"><strong>$0</strong><span>to run: free tiers + local ONNX</span></div>
-    <div class="glass lift"><strong><span data-count="33">33</span></strong><span>backend tests + real-UI browser E2E</span></div>
+    <div class="glass lift"><strong><span data-count="26">26</span></strong><span>backend tests (incl. a real-model turn test) + browser E2E</span></div>
     <div class="glass lift"><strong>~0.5 s</strong><span>to first audio (Kokoro, CPU)</span></div>
     <div class="glass lift"><strong>~16 ms</strong><span>per turn check (Silero + Smart-Turn)</span></div>
   </div>
@@ -206,11 +207,47 @@
   </div>
 </section>
 
-<section id="next" aria-labelledby="n-h">
-  <div class="sec rv"><h2 id="n-h"><small>06 · What's next</small>From hand-built to Pipecat</h2></div>
+<section id="migration" aria-labelledby="m-h">
+  <div class="sec rv"><h2 id="m-h"><small>06 · Migration</small>From hand-built to Pipecat</h2><span class="k">−1,736 lines</span></div>
   <div class="prose rv">
-    <p>The hand-built pipeline taught me the concepts. Rebuilding queue and cancellation plumbing has little value from here, and production teams ship on frameworks. So I'm <b>migrating the orchestration to Pipecat</b>. That work is in progress, and the frontend's wire protocol stays unchanged.</p>
-    <p>The from-scratch engine is tagged <a href="https://github.com/Zahid-Sarker-7/converse/tree/v0.2-hand-built-voice" target="_blank" rel="noopener"><code>v0.2-hand-built-voice</code></a> as the reference.</p>
+    <p>The hand-built pipeline taught me the concepts. Re-owning queue and cancellation plumbing had little value from there, and production teams ship on frameworks. So I <b>moved the orchestration to Pipecat</b> and kept what is mine: the LangGraph brain, the judge, the delivery metrics, and the browser's wire protocol. The frontend didn't change.</p>
+    <p>Pipecat's default turn detection turned out to be the same two models I had wired by hand. Barge-in became one framework signal instead of my cancel-and-drain code. The brain plugs in as a custom frame processor where Pipecat would normally put an LLM service.</p>
+  </div>
+  <div class="rv" style="margin-top:26px">
+  <table class="t glass">
+    <thead><tr><th>Built by hand</th><th>Now</th><th>Kept?</th></tr></thead>
+    <tbody>
+      <tr><td data-k="Built by hand">Turn detection: Silero + Smart-Turn, feature extraction vendored</td><td data-k="Now">Pipecat's default turn strategy, the same two models</td><td data-k="Kept?">Deleted</td></tr>
+      <tr><td data-k="Built by hand">Barge-in: cancel the reply task, drain queued audio, tell the browser</td><td data-k="Now">An interruption signal that every stage obeys</td><td data-k="Kept?">Deleted</td></tr>
+      <tr><td data-k="Built by hand">WebSocket loop and send queue</td><td data-k="Now">Pipecat's transport, plus a serializer that speaks my original protocol</td><td data-k="Kept?">Protocol kept</td></tr>
+      <tr><td data-k="Built by hand">LangGraph brain, judge, delivery-metric maths</td><td data-k="Now">Unchanged, wrapped as frame processors</td><td data-k="Kept?">Kept</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="bugs" style="margin-top:26px">
+    <article class="bug glass">
+      <div class="id"><span class="k">Bug 06</span><b>A thinking pause split the answer again</b></div>
+      <dl><dt>Looked like</dt><dd class="guess miss">A safe carry-over of the hand-tuned endpoint</dd>
+        <dt>Actually</dt><dd>Pipecat has one endpoint setting where my pipeline had two. At my 0.5 s, Smart-Turn heard 500 ms of trailing silence and called a mid-thought pause finished. That was Bug 03, back again.</dd>
+        <dt>Found by</dt><dd>A test that plays recorded speech with a mid-thought pause through the real models</dd>
+        <dt>Fix</dt><dd>0.3 s, measured on real speech. The test fails at 0.5 s.</dd></dl>
+    </article>
+    <article class="bug glass">
+      <div class="id"><span class="k">Bug 07</span><b>A 5-second "pause" nobody made</b></div>
+      <dl><dt>Looked like</dt><dd class="guess miss">A real hesitation in the learner's answer</dd>
+        <dt>Actually</dt><dd>The wait for the AI to think and start speaking was being counted as the learner's pause.</dd>
+        <dt>Found by</dt><dd>An end-to-end run with real speech over the WebSocket</dd>
+        <dt>Fix</dt><dd>A pause only counts if you resume within the same turn.</dd></dl>
+    </article>
+  </div>
+  <p class="note glass rv" style="margin-top:26px"><b>The lesson:</b> calibration doesn't port between engines. Every knob gets re-measured with real audio on the new framework, and a test pins it.</p>
+</section>
+
+<section id="next" aria-labelledby="n-h">
+  <div class="sec rv"><h2 id="n-h"><small>07 · What's next</small>Evals in CI</h2></div>
+  <div class="prose rv">
+    <p>Next is an evaluation harness: calibrate the LLM judge against human-scored sessions, and make a prompt or model change that lowers scores fail CI.</p>
+    <p>The from-scratch engine stays tagged <a href="https://github.com/Zahid-Sarker-7/converse/tree/v0.2-hand-built-voice" target="_blank" rel="noopener"><code>v0.2-hand-built-voice</code></a> as the reference.</p>
   </div>
   <div class="cta rv"><a class="btn p" href="https://github.com/Zahid-Sarker-7/converse" target="_blank" rel="noopener" data-umami-event="repo-converse">Repository ↗</a><a class="btn" href="https://github.com/Zahid-Sarker-7/converse/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture doc ↗</a></div>
 </section>
