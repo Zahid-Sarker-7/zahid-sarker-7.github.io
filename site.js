@@ -15,9 +15,9 @@
     var STORY = [
       'First day: Terraform, Grafana, a Next.js admin dashboard, and a lot of reading. I said yes to everything.',
       'I owned a production service that polled everything, all the time. I made it poll smart, and its cost dropped 98%.',
-      'I led my first project from planning to delivery, on deadline. I was picked for SPARK (top 5% company-wide) and got GCP-certified.',
+      'I led my first project from planning to delivery, on deadline. I received the SPARK award for performance and leadership (top 5% company-wide) and got GCP-certified.',
       'I moved into AI. The docs assistant gave shaky answers, so I rebuilt its retrieval on Vertex AI Search.',
-      'Promoted to Senior. I led our remote MCP server to general availability: tools that let AI agents operate the product, with audit logging and observability built in.'];
+      'Promoted to Senior. I led the Experimentation platform’s remote MCP server to general availability: tools that let AI agents operate the product, with audit logging and observability built in.'];
     var figs = J.querySelectorAll('.r-stage'), rungs = J.querySelectorAll('.rung'), lad = J.querySelector('.ladder'),
       bot = J.querySelector('.jbot'), yr = document.getElementById('jyr'), ti = document.getElementById('jtitle'),
       story = document.getElementById('jstory'), cur = 4, timer = null;
