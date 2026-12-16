@@ -26,7 +26,15 @@ button:disabled{opacity:.3;cursor:not-allowed}
 #bar b{font-family:ui-monospace,monospace;color:#ffb703;font-size:20px}
 #hud{display:flex;gap:18px;width:100%;justify-content:space-between;margin-top:10px;font-size:16px}
 #stage{position:relative;width:100%;height:480px;border-radius:16px;overflow:hidden;margin-top:10px}
-#stage.balloon{background:linear-gradient(#5ec8f2,#d4f1ff)}
+#stage.balloon{background:linear-gradient(#5ec8f2,#d4f1ff 82%,#7cc36b 82%)}
+#bow{position:absolute;width:80px;height:80px;z-index:2;transition:transform .08s}
+#bow .rest,#bow.fired .pulled,#bow.fired .nock{display:none}
+#bow.fired .rest{display:inline}
+.arrow{position:absolute;left:0;top:0;width:50px;height:10px;transform-origin:50px 5px;z-index:2}
+.obj.t .k{opacity:.35}
+.speed{display:flex;gap:8px;align-items:center;justify-content:center;margin:-6px 0 14px}
+.speed input{width:200px;accent-color:#ffb703}
+.speed b{min-width:40px;color:#ffb703}
 #stage.fruit{background:radial-gradient(circle at 50% 40%,#6b4529,#2b1a10)}
 #stage.race{height:240px;background:#444b57}
 .obj{position:absolute;left:0;top:0;width:80px;height:90px;text-align:center}
@@ -87,8 +95,9 @@ button:disabled{opacity:.3;cursor:not-allowed}
   <div class="games">
     <button data-g="race">🏎️ Race</button>
     <button data-g="fruit">🍉 Fruit Slice</button>
-    <button data-g="balloon">🎈 Balloon Pop</button>
+    <button data-g="balloon">🏹 Balloon Archery</button>
   </div>
+  <label class="speed">Speed 🐢 <input type="range" id="speed" min="0.5" max="2" step="0.25"> 🚀 <b id="speedv"></b></label>
   <div id="levels"></div>
 </div>
 
@@ -139,7 +148,7 @@ const chunk = (lv, n) => Array.from({ length: n }, () => pick(lv)).join('');
 
 // ---- Progress ----
 const SAVE = 'typing-arcade';
-const prog = Object.assign({ unlocked: 0, stars: {}, game: 'race' }, JSON.parse(localStorage.getItem(SAVE) || '{}'));
+const prog = Object.assign({ unlocked: 0, stars: {}, game: 'race', speed: 1 }, JSON.parse(localStorage.getItem(SAVE) || '{}'));
 const save = () => localStorage.setItem(SAVE, JSON.stringify(prog));
 
 // ---- Sound (synthesized, no files) ----
@@ -179,6 +188,7 @@ const sfx = {
   tick:   () => tone(1500, .03, 'square', .04),
   honk:   () => { tone(392, .25, 'square', .08); tone(494, .25, 'square', .08); },
   whoosh: () => noise(.4, 'bandpass', 300, 3000, .3),
+  twang:  () => { tone(220, .25, 'sawtooth', .06, 110); tone(110, .3, 'triangle', .25, 70); noise(.25, 'bandpass', 2500, 600, .15); },
 };
 function engine() {
   const a = A(), o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
@@ -216,10 +226,25 @@ function hint(k) {
 
 // ---- Fruit Slice + Balloon Pop (same loop, different physics) ----
 const FRUITS = ['🍉','🍊','🍎','🍋','🍇','🍓','🍑','🍍','🥝','🍌','🥭','🍒'];
+// Bow and arrow both point right (0°) so they can be rotated straight to the aim angle
+const BOW = `<svg viewBox="-40 -40 80 80" width="80" height="80">
+  <path d="M-8,-34 Q30,0 -8,34" stroke="#8b5a2b" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <polyline class="pulled" points="-8,-34 -18,0 -8,34" stroke="#eee" stroke-width="1.5" fill="none"/>
+  <line class="rest" x1="-8" y1="-34" x2="-8" y2="34" stroke="#eee" stroke-width="1.5"/>
+  <g class="nock"><line x1="-18" y1="0" x2="30" y2="0" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="28,-4 38,0 28,4" fill="#ccc"/></g>
+</svg>`;
+const ARROW = '<svg width="50" height="10" viewBox="0 0 50 10"><line x1="0" y1="5" x2="42" y2="5" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="40,1 50,5 40,9" fill="#ccc"/><polygon points="0,1 8,5 0,9" fill="#e63946"/></svg>';
+
 function arcade(lv, idx, kind) {
-  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, GOAL = 25, s = S();
-  const speed = 1 + idx * .05, every = Math.max(.7, 1.6 - idx * .05);
-  let lives = 5, objs = [], spawnT = 0, last = performance.now(), raf, alive = true;
+  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, GOAL = 25, s = S(), m = prog.speed;
+  const speed = (1 + idx * .05) * m, every = Math.max(.7, 1.6 - idx * .05) / m;
+  const archery = kind === 'balloon', bx = W / 2, by = H - 50; // bow center
+  let lives = 5, objs = [], arrows = [], spawnT = 0, last = performance.now(), raf, alive = true, bow;
+  if (archery) {
+    st.insertAdjacentHTML('beforeend', `<div id="bow" style="left:${bx - 40}px;top:${by - 40}px;transform:rotate(-90deg)">${BOW}</div>`);
+    bow = $('#bow');
+  }
+  const aimAt = o => [o.x + 40, o.y + 32]; // balloon body center
   const show = () => hud(lv.name.toUpperCase(), '❤️'.repeat(lives) + '🖤'.repeat(5 - lives), `${s.hits} / ${GOAL}`, `${acc(s)}% accuracy`, `combo ${s.combo}`);
   const remove = o => { objs.splice(objs.indexOf(o), 1); o.el.remove(); };
   const fx = (o, html, cls, ms) => {
@@ -236,7 +261,7 @@ function arcade(lv, idx, kind) {
       o.vy = -(45 + Math.random() * 15) * speed;
     } else {
       el.innerHTML = `<span class="e">${rand(FRUITS)}</span><span class="k">${k}</span>`;
-      o.g = 280 * speed;
+      o.g = 280 * speed * m; // air time scales ~1/m
       o.vy = -Math.sqrt(2 * o.g * H * (.55 + Math.random() * .25)); // peaks 55–80% up the screen
       o.vx = (W / 2 - o.x) * (.02 + Math.random() * .08); // slight drift inward, stays spread out
       o.r = 0; o.spin = (Math.random() - .5) * 200; o.e = el.firstChild;
@@ -252,26 +277,51 @@ function arcade(lv, idx, kind) {
       if (o.g) { o.vy += o.g * dt; o.x += o.vx * dt; o.r += o.spin * dt; o.e.style.transform = `rotate(${o.r}deg)`; }
       o.y += o.vy * dt;
       o.el.style.transform = `translate(${o.x}px,${o.y}px)`;
-      if (o.g ? o.vy > 0 && o.y > H : o.y < -100) {
+      if (!o.targeted && (o.g ? o.vy > 0 && o.y > H : o.y < -100)) { // an arrow already in flight can't miss
         remove(o); lives--; s.combo = 0; sfx.miss(); show();
         if (!lives) return end(false);
       }
     }
+    for (const a of [...arrows]) { // arrows home in on their balloon
+      const [tx, ty] = aimAt(a.o), dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), step = 1500 * dt;
+      if (d <= step) {
+        arrows.splice(arrows.indexOf(a), 1); a.el.remove(); hit(a.o);
+        if (!alive) return;
+        continue;
+      }
+      a.x += dx / d * step; a.y += dy / d * step;
+      a.el.style.transform = `translate(${a.x - 50}px,${a.y - 5}px) rotate(${Math.atan2(dy, dx)}rad)`;
+    }
     raf = requestAnimationFrame(frame);
   }
-  function end(win) { alive = false; cancelAnimationFrame(raf); finish(idx, win, s, ` · ${kind === 'balloon' ? 'popped' : 'sliced'} ${s.hits}`); }
+  function hit(o) {
+    remove(o); good(s); sfx.hit(s.combo);
+    if (archery) { sfx.pop(); fx(o, '💥', 'boom', 350); }
+    else { sfx.slice(); const e = o.e.textContent; fx(o, e, 'hl', 700); fx(o, e, 'hr', 700); fx(o, '', 'slash', 250); }
+    if (s.combo % 10 === 0) { sfx.combo(); fx(o, `${s.combo} combo!`, 'float', 900); }
+    show();
+    if (s.hits >= GOAL) end(true);
+  }
+  function shoot(o) {
+    o.targeted = true; o.el.classList.add('t');
+    const [tx, ty] = aimAt(o), ang = Math.atan2(ty - by, tx - bx);
+    bow.style.transform = `rotate(${ang}rad)`;
+    bow.classList.add('fired'); setTimeout(() => bow.classList.remove('fired'), 180);
+    sfx.twang();
+    const el = document.createElement('div');
+    el.className = 'arrow'; el.innerHTML = ARROW;
+    el.style.transform = `translate(${bx - 50}px,${by - 5}px) rotate(${ang}rad)`;
+    st.append(el); arrows.push({ o, el, x: bx, y: by });
+  }
+  function end(win) { alive = false; cancelAnimationFrame(raf); finish(idx, win, s, ` · ${archery ? 'popped' : 'sliced'} ${s.hits}`); }
 
   show(); raf = requestAnimationFrame(frame);
   return {
     key(k) {
-      const o = objs.find(o => o.k === k); // oldest matching target first
+      const o = objs.find(o => o.k === k && !o.targeted); // oldest matching target first
       if (!o) { bad(s); sfx.wrong(); flashKey(k, false); return show(); }
-      remove(o); good(s); flashKey(k, true); sfx.hit(s.combo);
-      if (kind === 'balloon') { sfx.pop(); fx(o, '💥', 'boom', 350); }
-      else { sfx.slice(); const e = o.e.textContent; fx(o, e, 'hl', 700); fx(o, e, 'hr', 700); fx(o, '', 'slash', 250); }
-      if (s.combo % 10 === 0) { sfx.combo(); fx(o, `${s.combo} combo!`, 'float', 900); }
-      show();
-      if (s.hits >= GOAL) end(true);
+      flashKey(k, true);
+      archery ? shoot(o) : hit(o);
     },
     stop() { alive = false; cancelAnimationFrame(raf); },
   };
@@ -284,7 +334,7 @@ function race(lv, idx) {
   const text = Array.from({ length: 10 }, () => chunk(lv, 2 + (Math.random() * 3 | 0))).join(' ');
   tx.classList.remove('hidden');
   tx.innerHTML = [...text].map(c => `<span>${c}</span>`).join('');
-  const spans = tx.children, cps = .8 + idx * .07, track = st.clientWidth - 150; // rival: ~10 wpm → ~24 wpm
+  const spans = tx.children, cps = (.8 + idx * .07) * prog.speed, track = st.clientWidth - 150; // rival: ~10 wpm → ~24 wpm
   const you = $('#you'), rival = $('#rival'), big = $('#big');
   let pos = 0, go = false, t0, last, raf, rev = 0, eng, lead = null;
   const timers = [];
@@ -363,6 +413,7 @@ function start(i) {
   $('#newkeys').innerHTML = lv.name === 'Review'
     ? `Review: whole ${lv.row.toLowerCase()}`
     : 'New keys: ' + lv.fresh.map(k => `<b>${k.toUpperCase()}</b> ${FNAME[FINGERS[k]]}`).join(' · ');
+  $('#newkeys').innerHTML += ` · speed ${prog.speed}×`;
   const st = $('#stage'); st.className = prog.game; st.innerHTML = '';
   $('#text').classList.add('hidden');
   cur = prog.game === 'race' ? race(lv, i) : arcade(lv, i, prog.game);
@@ -379,6 +430,9 @@ function showMenu() {
 $('#levels').onclick = e => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); };
 document.querySelectorAll('.games button').forEach(b => b.onclick = () => { prog.game = b.dataset.g; save(); showMenu(); });
 $('#back').onclick = showMenu;
+const spd = $('#speed'), spdLabel = () => $('#speedv').textContent = prog.speed + '×';
+spd.value = prog.speed; spdLabel();
+spd.oninput = () => { prog.speed = +spd.value; save(); spdLabel(); };
 $('#mute').onclick = () => { muted = !muted; A(); master.gain.value = muted ? 0 : 1; $('#mute').textContent = muted ? '🔇' : '🔊'; };
 $('#reset').onclick = () => { if (confirm('Reset all progress?')) { localStorage.removeItem(SAVE); location.reload(); } };
 
