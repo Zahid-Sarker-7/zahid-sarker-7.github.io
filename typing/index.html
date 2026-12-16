@@ -26,11 +26,18 @@ button:disabled{opacity:.3;cursor:not-allowed}
 #bar b{font-family:ui-monospace,monospace;color:#ffb703;font-size:20px}
 #hud{display:flex;gap:18px;width:100%;justify-content:space-between;margin-top:10px;font-size:16px}
 #stage{position:relative;width:100%;height:480px;border-radius:16px;overflow:hidden;margin-top:10px}
-#stage.balloon{background:linear-gradient(#5ec8f2,#d4f1ff 82%,#7cc36b 82%)}
-#bow{position:absolute;width:80px;height:80px;z-index:2;transition:transform .08s}
+#stage.balloon{background:
+  radial-gradient(ellipse 45% 20% at 12% 102%,#1f7a4a 99%,transparent),
+  radial-gradient(ellipse 50% 24% at 92% 104%,#2a9457 99%,transparent),
+  radial-gradient(ellipse 85% 30% at 50% 112%,#3fb86b 99%,transparent),
+  radial-gradient(circle at 82% 22%,#fff6c4 0 42px,#ffd36e99 44px,transparent 95px),
+  linear-gradient(#3b2a8f 0%,#7b4fd8 30%,#ff7eb3 68%,#ffc78a 100%)}
+#bow{position:absolute;width:140px;height:140px;z-index:3;transition:transform .08s;filter:drop-shadow(0 4px 4px #0005)}
 #bow .rest,#bow.fired .pulled,#bow.fired .nock{display:none}
 #bow.fired .rest{display:inline}
-.arrow{position:absolute;left:0;top:0;width:50px;height:10px;transform-origin:50px 5px;z-index:2}
+.arrow{position:absolute;left:0;top:0;width:70px;height:14px;transform-origin:70px 7px;z-index:3}
+.cloud{position:absolute;left:-180px;font-size:90px;opacity:.8;animation:drift linear infinite;pointer-events:none}
+@keyframes drift{to{left:100%}}
 .obj.t .k{opacity:.35}
 .speed{display:flex;gap:8px;align-items:center;justify-content:center;margin:-6px 0 14px}
 .speed input{width:200px;accent-color:#ffb703}
@@ -40,9 +47,11 @@ button:disabled{opacity:.3;cursor:not-allowed}
 .obj{position:absolute;left:0;top:0;width:80px;height:90px;text-align:center}
 .obj .e{font-size:64px;line-height:80px;display:block}
 .obj .k{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:#fff;color:#111;font:bold 22px/30px ui-monospace,monospace;min-width:30px;border-radius:8px;box-shadow:0 2px 4px #0006}
-.balloon .obj .e{font-size:90px;line-height:90px}
-.balloon .obj .k{top:18px;left:46%}
+.balloon .obj{width:110px;height:158px;z-index:1}
+.balloon .obj svg{display:block;filter:drop-shadow(0 8px 6px #0004)}
+.balloon .obj .k{top:44px;font-size:28px;line-height:38px;min-width:40px}
 .fx{position:absolute;pointer-events:none;font-size:64px;line-height:80px;width:80px;height:80px;text-align:center}
+.burst{width:120px;height:120px;border:10px dotted;border-radius:50%;animation:boom .35s ease-out forwards}
 .boom{animation:boom .35s ease-out forwards}
 @keyframes boom{from{transform:scale(.6)}to{transform:scale(1.8);opacity:0}}
 .hl{clip-path:inset(0 50% 0 0);animation:hl .7s ease-in forwards}
@@ -227,38 +236,54 @@ function hint(k) {
 // ---- Fruit Slice + Balloon Pop (same loop, different physics) ----
 const FRUITS = ['🍉','🍊','🍎','🍋','🍇','🍓','🍑','🍍','🥝','🍌','🥭','🍒'];
 // Bow and arrow both point right (0°) so they can be rotated straight to the aim angle
-const BOW = `<svg viewBox="-40 -40 80 80" width="80" height="80">
-  <path d="M-8,-34 Q30,0 -8,34" stroke="#8b5a2b" stroke-width="5" fill="none" stroke-linecap="round"/>
+const BOW = `<svg viewBox="-40 -40 80 80" width="140" height="140">
+  <path d="M-8,-34 Q30,0 -8,34" stroke="#a0522d" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M-8,-34 Q30,0 -8,34" stroke="#d2884a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <rect x="7" y="-8" width="8" height="16" rx="2" fill="#3b2412"/>
   <polyline class="pulled" points="-8,-34 -18,0 -8,34" stroke="#eee" stroke-width="1.5" fill="none"/>
   <line class="rest" x1="-8" y1="-34" x2="-8" y2="34" stroke="#eee" stroke-width="1.5"/>
   <g class="nock"><line x1="-18" y1="0" x2="30" y2="0" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="28,-4 38,0 28,4" fill="#ccc"/></g>
 </svg>`;
-const ARROW = '<svg width="50" height="10" viewBox="0 0 50 10"><line x1="0" y1="5" x2="42" y2="5" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="40,1 50,5 40,9" fill="#ccc"/><polygon points="0,1 8,5 0,9" fill="#e63946"/></svg>';
+const BALLOON_COLORS = ['#ff4d6d', '#ffbe0b', '#06d6a0', '#4cc9f0', '#9b5de5', '#f15bb5', '#fb8500', '#3a86ff', '#80ed99'];
+const balloonSvg = c => `<svg viewBox="0 0 90 130" width="110" height="158">
+  <path d="M45 102 Q56 116 43 130" stroke="#fff" stroke-opacity=".8" fill="none" stroke-width="1.5"/>
+  <polygon points="39,104 51,104 45,95" fill="${c}"/>
+  <ellipse cx="45" cy="50" rx="40" ry="48" fill="${c}" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+  <ellipse cx="29" cy="30" rx="9" ry="16" fill="#fff" opacity=".45" transform="rotate(-25 29 30)"/>
+</svg>`;
+const ARROW = '<svg width="70" height="14" viewBox="0 0 50 10"><line x1="0" y1="5" x2="42" y2="5" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="40,1 50,5 40,9" fill="#ccc"/><polygon points="0,1 8,5 0,9" fill="#e63946"/></svg>';
 
 function arcade(lv, idx, kind) {
   const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, GOAL = 25, s = S(), m = prog.speed;
-  const speed = (1 + idx * .05) * m, every = Math.max(.7, 1.6 - idx * .05) / m;
-  const archery = kind === 'balloon', bx = W / 2, by = H - 50; // bow center
+  const archery = kind === 'balloon', bx = W / 2, by = H - 70; // bow center
+  const speed = (1 + idx * .05) * m, every = Math.max(archery ? 1 : .7, (archery ? 2 : 1.6) - idx * .05) / m;
   let lives = 5, objs = [], arrows = [], spawnT = 0, last = performance.now(), raf, alive = true, bow;
   if (archery) {
-    st.insertAdjacentHTML('beforeend', `<div id="bow" style="left:${bx - 40}px;top:${by - 40}px;transform:rotate(-90deg)">${BOW}</div>`);
+    st.insertAdjacentHTML('beforeend',
+      [[20, 70, -10], [90, 95, -55], [150, 80, -30]].map(([top, dur, delay]) => `<div class="cloud" style="top:${top}px;animation-duration:${dur}s;animation-delay:${delay}s">☁️</div>`).join('') +
+      `<div id="bow" style="left:${bx - 70}px;top:${by - 70}px;transform:rotate(-90deg)">${BOW}</div>`);
     bow = $('#bow');
   }
-  const aimAt = o => [o.x + 40, o.y + 32]; // balloon body center
+  const aimAt = o => [o.x + 55, o.y + 61]; // balloon body center
   const show = () => hud(lv.name.toUpperCase(), '❤️'.repeat(lives) + '🖤'.repeat(5 - lives), `${s.hits} / ${GOAL}`, `${acc(s)}% accuracy`, `combo ${s.combo}`);
   const remove = o => { objs.splice(objs.indexOf(o), 1); o.el.remove(); };
-  const fx = (o, html, cls, ms) => {
+  const fx = (x, y, html, cls, ms, style = '') => {
     const d = document.createElement('div');
-    d.className = 'fx ' + cls; d.style.left = o.x + 'px'; d.style.top = o.y + 'px'; d.innerHTML = html;
+    d.className = 'fx ' + cls; d.style.cssText = `left:${x}px;top:${y}px;${style}`; d.innerHTML = html;
     st.append(d); setTimeout(() => d.remove(), ms);
   };
 
   function spawn() {
     const k = pick(lv), el = document.createElement('div'), o = { k, el, x: 30 + Math.random() * (W - 120), y: H };
     el.className = 'obj';
-    if (kind === 'balloon') {
-      el.innerHTML = `<span class="e" style="filter:hue-rotate(${Math.random() * 360 | 0}deg)">🎈</span><span class="k">${k}</span>`;
-      o.vy = -(45 + Math.random() * 15) * speed;
+    if (archery) { // drift in from either side across the upper sky, so every shot goes up
+      o.c = rand(BALLOON_COLORS);
+      el.innerHTML = `${balloonSvg(o.c)}<span class="k">${k}</span>`;
+      const fromLeft = Math.random() < .5;
+      o.x = fromLeft ? -110 : W;
+      o.vx = (fromLeft ? 1 : -1) * (90 + Math.random() * 30) * speed;
+      o.baseY = 10 + Math.random() * H * .4;
+      o.t = Math.random() * 6;
     } else {
       el.innerHTML = `<span class="e">${rand(FRUITS)}</span><span class="k">${k}</span>`;
       o.g = 280 * speed * m; // air time scales ~1/m
@@ -274,10 +299,16 @@ function arcade(lv, idx, kind) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if ((spawnT -= dt) <= 0) { spawn(); spawnT = every; }
     for (const o of [...objs]) {
-      if (o.g) { o.vy += o.g * dt; o.x += o.vx * dt; o.r += o.spin * dt; o.e.style.transform = `rotate(${o.r}deg)`; }
-      o.y += o.vy * dt;
-      o.el.style.transform = `translate(${o.x}px,${o.y}px)`;
-      if (!o.targeted && (o.g ? o.vy > 0 && o.y > H : o.y < -100)) { // an arrow already in flight can't miss
+      if (archery) { // drift sideways with a gentle bob and sway
+        o.t += dt; o.x += o.vx * dt; o.y = o.baseY + Math.sin(o.t * 2) * 12;
+        o.el.style.transform = `translate(${o.x}px,${o.y}px) rotate(${Math.sin(o.t * 2 + 1) * 5}deg)`;
+      } else {
+        o.vy += o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.spin * dt;
+        o.e.style.transform = `rotate(${o.r}deg)`;
+        o.el.style.transform = `translate(${o.x}px,${o.y}px)`;
+      }
+      const gone = archery ? (o.vx > 0 ? o.x > W : o.x < -110) : o.vy > 0 && o.y > H;
+      if (!o.targeted && gone) { // an arrow already in flight can't miss
         remove(o); lives--; s.combo = 0; sfx.miss(); show();
         if (!lives) return end(false);
       }
@@ -290,15 +321,21 @@ function arcade(lv, idx, kind) {
         continue;
       }
       a.x += dx / d * step; a.y += dy / d * step;
-      a.el.style.transform = `translate(${a.x - 50}px,${a.y - 5}px) rotate(${Math.atan2(dy, dx)}rad)`;
+      a.el.style.transform = `translate(${a.x - 70}px,${a.y - 7}px) rotate(${Math.atan2(dy, dx)}rad)`;
     }
     raf = requestAnimationFrame(frame);
   }
   function hit(o) {
     remove(o); good(s); sfx.hit(s.combo);
-    if (archery) { sfx.pop(); fx(o, '💥', 'boom', 350); }
-    else { sfx.slice(); const e = o.e.textContent; fx(o, e, 'hl', 700); fx(o, e, 'hr', 700); fx(o, '', 'slash', 250); }
-    if (s.combo % 10 === 0) { sfx.combo(); fx(o, `${s.combo} combo!`, 'float', 900); }
+    if (archery) {
+      sfx.pop();
+      fx(o.x - 5, o.y + 1, '', 'burst', 350, `border-color:${o.c}`);
+      fx(o.x + 15, o.y + 21, '💥', 'boom', 350);
+    } else {
+      sfx.slice(); const e = o.e.textContent;
+      fx(o.x, o.y, e, 'hl', 700); fx(o.x, o.y, e, 'hr', 700); fx(o.x, o.y, '', 'slash', 250);
+    }
+    if (s.combo % 10 === 0) { sfx.combo(); fx(o.x, o.y, `${s.combo} combo!`, 'float', 900); }
     show();
     if (s.hits >= GOAL) end(true);
   }
@@ -310,7 +347,7 @@ function arcade(lv, idx, kind) {
     sfx.twang();
     const el = document.createElement('div');
     el.className = 'arrow'; el.innerHTML = ARROW;
-    el.style.transform = `translate(${bx - 50}px,${by - 5}px) rotate(${ang}rad)`;
+    el.style.transform = `translate(${bx - 70}px,${by - 7}px) rotate(${ang}rad)`;
     st.append(el); arrows.push({ o, el, x: bx, y: by });
   }
   function end(win) { alive = false; cancelAnimationFrame(raf); finish(idx, win, s, ` · ${archery ? 'popped' : 'sliced'} ${s.hits}`); }
