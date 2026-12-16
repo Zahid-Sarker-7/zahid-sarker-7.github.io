@@ -12,7 +12,6 @@ h1{margin:18px 0 4px}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:#2a3358;color:#eef}
 button:hover{background:#3a4677}
 button.on{background:#ffb703;color:#141a2e}
-button:disabled{opacity:.3;cursor:not-allowed}
 .hidden{display:none!important}
 #menu{max-width:900px;width:100%;padding:0 16px;text-align:center}
 .games{display:flex;gap:10px;justify-content:center;margin:12px 0 18px}
@@ -40,7 +39,6 @@ button:disabled{opacity:.3;cursor:not-allowed}
 @keyframes bw{to{transform:scaleX(.25)}}
 .bee{animation:buzz 2s ease-in-out infinite}
 @keyframes buzz{0%,100%{transform:translate(0,0)}25%{transform:translate(8px,-4px)}50%{transform:translate(14px,1px)}75%{transform:translate(6px,4px)}}
-#stage.paused,#stage.paused *{animation-play-state:paused!important}
 .reed{transform-box:fill-box;transform-origin:50% 100%;animation:sway 3s ease-in-out infinite alternate}
 @keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 .fish{transform-box:fill-box;transform-origin:center;animation:jump 6s ease-in-out infinite;opacity:0}
@@ -112,10 +110,19 @@ button:disabled{opacity:.3;cursor:not-allowed}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #mute{position:fixed;top:12px;right:12px;font-size:20px}
 #reset{margin-top:14px;background:none;opacity:.5;font-size:13px}
-#over,#pause{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:10}
+#over{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:10}
 #newkeys{flex:1}
 .speed.in{margin:0;white-space:nowrap}.speed.in input{width:110px}
-#pause .speed{margin:6px 0 4px}
+#pausePill{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#141a2edd;color:#ffb703;padding:6px 16px;border-radius:999px;font-weight:bold;z-index:5;pointer-events:none;white-space:nowrap}
+#summary{max-width:640px;margin:0 auto 10px;font-size:14px}
+#summary .bar{height:10px;background:#2a3358;border-radius:6px;overflow:hidden;margin-top:6px}
+#summary .bar i{display:block;height:100%;background:linear-gradient(90deg,#06d6a0,#ffb703)}
+.row h3 small{display:block;font-size:12px;font-weight:normal;color:#6ee7a8}
+.lvl{position:relative}
+.lvl.done{background:#1f5f46}
+.lvl.done::before{content:'✓';position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#06d6a0;color:#141a2e;font:bold 13px/20px system-ui}
+.lvl.next{outline:2px solid #ffb703;box-shadow:0 0 14px #ffb70399}
+.legend2{font-size:12px;opacity:.7;margin:4px 0 0}
 .card{background:#1e2542;padding:28px 36px;border-radius:16px;text-align:center;min-width:320px}
 .card h2{margin:0 0 6px}
 .stars{font-size:44px;color:#ffb703;letter-spacing:6px}
@@ -134,11 +141,12 @@ button:disabled{opacity:.3;cursor:not-allowed}
     <button data-g="balloon">🏹 Balloon Archery</button>
   </div>
   <label class="speed">Speed 🐢 <input type="range" class="spd" min="0.5" max="2" step="0.25"> 🚀 <b class="spdv"></b></label>
+  <div id="summary"></div>
   <div id="levels"></div>
 </div>
 
 <div id="play" class="hidden">
-  <div id="bar"><button id="back">← Menu</button><button id="pauseBtn">⏸ Pause (Esc)</button><span id="newkeys"></span>
+  <div id="bar"><button id="back">← Menu</button><button id="pauseBtn">⏸ Pause (Esc)</button><button id="restart">↻ Restart</button><span id="newkeys"></span>
     <label class="speed in">🐢 <input type="range" class="spd" min="0.5" max="2" step="0.25"> 🚀 <b class="spdv"></b></label></div>
   <div id="hud"></div>
   <div id="stage"></div>
@@ -150,13 +158,6 @@ button:disabled{opacity:.3;cursor:not-allowed}
 <button id="reset">Reset progress</button>
 
 <div id="over" class="hidden"><div class="card"></div></div>
-<div id="pause" class="hidden"><div class="card">
-  <h2>⏸ Paused</h2>
-  <p>Take a breath. Your game is waiting.</p>
-  <label class="speed">Speed 🐢 <input type="range" class="spd" min="0.5" max="2" step="0.25"> 🚀 <b class="spdv"></b></label>
-  <div><button class="on" data-p="resume">▶ Resume (Esc)</button><button data-p="restart">↻ Restart</button><button data-p="menu">Menu</button></div>
-</div></div>
-
 <script>
 const $ = s => document.querySelector(s);
 const rand = a => a[Math.random() * a.length | 0];
@@ -168,7 +169,7 @@ const SHIFTED = { '?': '/', '!': '1', '"': "'", ':': ';' };
 const base = ch => SHIFTED[ch] || ch.toLowerCase();               // physical key for a character
 const shifted = ch => ch in SHIFTED || ch !== ch.toLowerCase();
 
-// ---- Curriculum: beginner → advanced, unlocked in this order ----
+// ---- Curriculum: beginner → advanced, in teaching order ----
 const LEVELS = [];
 // Key drills: mirror pairs (same finger, opposite hands) then a review; keys accumulate across groups
 function keyDrills(groups, tier) {
@@ -270,7 +271,7 @@ function raceText(lv) {
 
 // ---- Progress ----
 const SAVE = 'typing-arcade';
-const prog = Object.assign({ unlocked: 0, stars: {}, game: 'race', speed: 1 }, JSON.parse(localStorage.getItem(SAVE) || '{}'));
+const prog = Object.assign({ stars: {}, game: 'race', speed: 1 }, JSON.parse(localStorage.getItem(SAVE) || '{}'));
 const save = () => localStorage.setItem(SAVE, JSON.stringify(prog));
 
 // ---- Sound (synthesized, no files) ----
@@ -717,7 +718,6 @@ function finish(idx, win, s, extra) {
   const a = acc(s), stars = win ? (a >= 95 ? 3 : a >= 85 ? 2 : 1) : 0;
   if (win) {
     sfx.win();
-    prog.unlocked = Math.max(prog.unlocked, Math.min(idx + 1, LEVELS.length - 1));
     const k = idx + '-' + prog.game; prog.stars[k] = Math.max(prog.stars[k] || 0, stars); save();
   } else sfx.lose();
   const hasNext = win && idx < LEVELS.length - 1;
@@ -731,13 +731,13 @@ function finish(idx, win, s, extra) {
 $('#over').onclick = e => { const a = e.target.dataset.a; if (a) a === 'menu' ? showMenu() : start(+a); };
 
 let paused = false, curIdx = 0;
+// Pausing freezes only the gameplay (targets, arrows, cars); the scenery keeps living
 function setPaused(on) {
   paused = on;
-  $('#pause').classList.toggle('hidden', !on);
-  $('#stage').classList.toggle('paused', on);
-  const svg = $('#stage svg.scene');
-  if (svg) on ? svg.pauseAnimations() : svg.unpauseAnimations(); // the boat uses SVG animation
+  $('#pausePill')?.remove();
+  if (on) $('#stage').insertAdjacentHTML('beforeend', '<div id="pausePill">⏸ Paused · Esc to resume</div>');
   $('#pauseBtn').textContent = on ? '▶ Resume (Esc)' : '⏸ Pause (Esc)';
+  $('#pauseBtn').classList.toggle('on', on);
 }
 function togglePause() {
   if (!cur) return;
@@ -745,10 +745,7 @@ function togglePause() {
   else if (cur.pause(true) === false) return; // e.g. race countdown
   setPaused(!paused);
 }
-$('#pause').onclick = e => {
-  const a = e.target.dataset.p;
-  if (a === 'resume') togglePause(); else if (a === 'restart') start(curIdx); else if (a === 'menu') showMenu();
-};
+$('#restart').onclick = () => start(curIdx);
 $('#pauseBtn').onclick = () => { togglePause(); $('#pauseBtn').blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && cur && !paused) togglePause(); });
 
@@ -768,11 +765,23 @@ function showMenu() {
   cur?.stop(); cur = null; setPaused(false);
   $('#over').classList.add('hidden'); $('#play').classList.add('hidden'); $('#menu').classList.remove('hidden');
   document.querySelectorAll('.games button').forEach(b => b.classList.toggle('on', b.dataset.g === prog.game));
-  $('#levels').innerHTML = [...new Set(LEVELS.map(l => l.stage))].map(stage => `<div class="row"><h3>${stage}</h3>${LEVELS.map((lv, i) => lv.stage !== stage ? '' :
-    `<button class="lvl" data-i="${i}" title="${lv.desc || 'New keys: ' + lv.fresh.join(' ')}" ${i > prog.unlocked ? 'disabled' : ''}>${lv.name}<small>${'★'.repeat(prog.stars[i + '-' + prog.game] || 0)}</small></button>`).join('')}</div>`).join('');
-  drawKb(LEVELS[prog.unlocked]);
+  // Every level is open; a level counts as done once won in any game, stars are per game
+  const done = i => ['race', 'fruit', 'balloon'].some(g => prog.stars[i + '-' + g]);
+  const doneCount = LEVELS.filter((_, i) => done(i)).length;
+  const next = Math.max(0, LEVELS.findIndex((_, i) => !done(i)));
+  $('#summary').innerHTML = `<b>${doneCount} of ${LEVELS.length}</b> levels done${doneCount < LEVELS.length ? ` · next up: <b>${LEVELS[next].stage} / ${LEVELS[next].name}</b>` : ' 🎉'}
+    <div class="bar"><i style="width:${100 * doneCount / LEVELS.length}%"></i></div>
+    <p class="legend2">✓ done in any game · ★ best in this game · glowing = next up · every level is open</p>`;
+  $('#levels').innerHTML = [...new Set(LEVELS.map(l => l.stage))].map(stage => {
+    const ids = LEVELS.map((l, i) => l.stage === stage ? i : -1).filter(i => i >= 0);
+    return `<div class="row"><h3>${stage}<small>${ids.filter(done).length}/${ids.length}</small></h3>${ids.map(i => {
+      const lv = LEVELS[i], st = prog.stars[i + '-' + prog.game] || 0;
+      return `<button class="lvl${done(i) ? ' done' : ''}${i === next && doneCount < LEVELS.length ? ' next' : ''}" data-i="${i}" title="${lv.desc || 'New keys: ' + lv.fresh.join(' ')}">${lv.name}<small>${'★'.repeat(st)}${st ? '☆'.repeat(3 - st) : ''}</small></button>`;
+    }).join('')}</div>`;
+  }).join('');
+  drawKb(LEVELS[next]);
 }
-$('#levels').onclick = e => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); };
+$('#levels').onclick = e => { const b = e.target.closest('.lvl'); if (b) start(+b.dataset.i); };
 document.querySelectorAll('.games button').forEach(b => b.onclick = () => { prog.game = b.dataset.g; save(); showMenu(); });
 $('#back').onclick = showMenu;
 // Speed sliders (menu, in-game bar, pause card) stay in sync; games read prog.speed live
