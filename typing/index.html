@@ -34,6 +34,13 @@ button:disabled{opacity:.3;cursor:not-allowed}
 @keyframes shimmer{0%,100%{opacity:.15;transform:translateX(-3px)}50%{opacity:.9;transform:translateX(3px)}}
 .sparkle{transform-box:fill-box;transform-origin:center;animation:twinkle 2.4s ease-in-out infinite}
 @keyframes twinkle{0%,100%{transform:scale(0)}50%{transform:scale(1)}}
+.bfly{animation:wander 10s ease-in-out infinite}
+@keyframes wander{0%,100%{transform:translate(0,0)}20%{transform:translate(30px,-18px)}40%{transform:translate(55px,4px)}60%{transform:translate(25px,-28px)}80%{transform:translate(-15px,-10px)}}
+.bwings{transform-box:fill-box;transform-origin:center;animation:bw .15s ease-in-out infinite alternate}
+@keyframes bw{to{transform:scaleX(.25)}}
+.bee{animation:buzz 2s ease-in-out infinite}
+@keyframes buzz{0%,100%{transform:translate(0,0)}25%{transform:translate(8px,-4px)}50%{transform:translate(14px,1px)}75%{transform:translate(6px,4px)}}
+#stage.paused,#stage.paused *{animation-play-state:paused!important}
 .reed{transform-box:fill-box;transform-origin:50% 100%;animation:sway 3s ease-in-out infinite alternate}
 @keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 .fish{transform-box:fill-box;transform-origin:center;animation:jump 6s ease-in-out infinite;opacity:0}
@@ -105,7 +112,10 @@ button:disabled{opacity:.3;cursor:not-allowed}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #mute{position:fixed;top:12px;right:12px;font-size:20px}
 #reset{margin-top:14px;background:none;opacity:.5;font-size:13px}
-#over{position:fixed;inset:0;background:#0009;display:grid;place-items:center}
+#over,#pause{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:10}
+#newkeys{flex:1}
+.speed.in{margin:0;white-space:nowrap}.speed.in input{width:110px}
+#pause .speed{margin:6px 0 4px}
 .card{background:#1e2542;padding:28px 36px;border-radius:16px;text-align:center;min-width:320px}
 .card h2{margin:0 0 6px}
 .stars{font-size:44px;color:#ffb703;letter-spacing:6px}
@@ -123,12 +133,13 @@ button:disabled{opacity:.3;cursor:not-allowed}
     <button data-g="fruit">🍉 Fruit Slice</button>
     <button data-g="balloon">🏹 Balloon Archery</button>
   </div>
-  <label class="speed">Speed 🐢 <input type="range" id="speed" min="0.5" max="2" step="0.25"> 🚀 <b id="speedv"></b></label>
+  <label class="speed">Speed 🐢 <input type="range" class="spd" min="0.5" max="2" step="0.25"> 🚀 <b class="spdv"></b></label>
   <div id="levels"></div>
 </div>
 
 <div id="play" class="hidden">
-  <div id="bar"><button id="back">← Menu (Esc)</button><span id="newkeys"></span></div>
+  <div id="bar"><button id="back">← Menu</button><button id="pauseBtn">⏸ Pause (Esc)</button><span id="newkeys"></span>
+    <label class="speed in">🐢 <input type="range" class="spd" min="0.5" max="2" step="0.25"> 🚀 <b class="spdv"></b></label></div>
   <div id="hud"></div>
   <div id="stage"></div>
   <div id="text" class="hidden"></div>
@@ -139,6 +150,12 @@ button:disabled{opacity:.3;cursor:not-allowed}
 <button id="reset">Reset progress</button>
 
 <div id="over" class="hidden"><div class="card"></div></div>
+<div id="pause" class="hidden"><div class="card">
+  <h2>⏸ Paused</h2>
+  <p>Take a breath. Your game is waiting.</p>
+  <label class="speed">Speed 🐢 <input type="range" class="spd" min="0.5" max="2" step="0.25"> 🚀 <b class="spdv"></b></label>
+  <div><button class="on" data-p="resume">▶ Resume (Esc)</button><button data-p="restart">↻ Restart</button><button data-p="menu">Menu</button></div>
+</div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -352,12 +369,55 @@ const BOW = `<svg viewBox="-40 -40 80 80" width="140" height="140">
 const tree = (x, y, s) => `<rect x="${x - 3 * s}" y="${y - 6 * s}" width="${6 * s}" height="${14 * s}" fill="#7a4b26"/>
   <circle cx="${x}" cy="${y - 18 * s}" r="${16 * s}" fill="#2f9e44"/><circle cx="${x - 9 * s}" cy="${y - 10 * s}" r="${11 * s}" fill="#37b24d"/><circle cx="${x + 9 * s}" cy="${y - 11 * s}" r="${11 * s}" fill="#40c057"/>`;
 const FLOWER_COLORS = ['#ff6b6b', '#f783ac', '#ffd43b', '#ffffff', '#b197fc', '#ff922b'];
-const flower = (x, y, c) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 12}" stroke="#2b8a3e" stroke-width="1.5"/>` +
-  [0, 72, 144, 216, 288].map(a => `<circle cx="${x + 4 * Math.cos(a * Math.PI / 180)}" cy="${y + 4 * Math.sin(a * Math.PI / 180)}" r="3.2" fill="${c}"/>`).join('') +
-  `<circle cx="${x}" cy="${y}" r="2.2" fill="#ffd43b"/>`;
-const garden = () => Array.from({ length: 30 }, (_, i) => flower(18 + (i * 47) % 290, 352 + (i * 29) % 50, FLOWER_COLORS[i % 6])).join('') +
-  Array.from({ length: 20 }, (_, i) => `<path d="M${10 + i * 14} 422 v-16 l4 -4 l4 4 v16Z" fill="#fff"/>`).join('') +
-  '<rect x="8" y="410" width="282" height="3" fill="#fff"/>';
+const flower = (x, y, c, s = 1) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 10 * s}" stroke="#2b8a3e" stroke-width="1.4"/>` +
+  [0, 72, 144, 216, 288].map(a => `<circle cx="${x + 4 * s * Math.cos(a * Math.PI / 180)}" cy="${y + 4 * s * Math.sin(a * Math.PI / 180)}" r="${3.2 * s}" fill="${c}"/>`).join('') +
+  `<circle cx="${x}" cy="${y}" r="${2.2 * s}" fill="#ffd43b"/>`;
+const tulip = (x, y, c) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 11}" stroke="#2b8a3e" stroke-width="1.4"/>
+  <path d="M${x} ${y + 9} q-6 -2 -5 -7" stroke="#40c057" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <path d="M${x - 4} ${y - 5} L${x - 4} ${y + 1} Q${x} ${y + 4} ${x + 4} ${y + 1} L${x + 4} ${y - 5} L${x + 2} ${y - 2} L${x} ${y - 6} L${x - 2} ${y - 2}Z" fill="${c}"/>`;
+const sunflower = (x, y, h) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - h}" stroke="#2b8a3e" stroke-width="2.2"/>
+  <ellipse cx="${x - 5}" cy="${y - h * .45}" rx="5" ry="2.4" fill="#40c057" transform="rotate(-30 ${x - 5} ${y - h * .45})"/>
+  <ellipse cx="${x + 5}" cy="${y - h * .65}" rx="5" ry="2.4" fill="#40c057" transform="rotate(30 ${x + 5} ${y - h * .65})"/>` +
+  Array.from({ length: 12 }, (_, i) => `<ellipse cx="${x}" cy="${y - h - 6.5}" rx="2.2" ry="4.6" fill="${i % 2 ? '#fcc419' : '#fab005'}" transform="rotate(${i * 30} ${x} ${y - h})"/>`).join('') +
+  `<circle cx="${x}" cy="${y - h}" r="4.6" fill="#7a4b26"/><circle cx="${x - 1.2}" cy="${y - h - 1.2}" r="1.2" fill="#a0522d"/>`;
+const lavender = (x, y) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 14}" stroke="#5c940d" stroke-width="1.2"/>` +
+  Array.from({ length: 5 }, (_, j) => `<circle cx="${x + (j % 2 ? 1.3 : -1.3)}" cy="${y - 6 - j * 2.6}" r="1.9" fill="${j % 2 ? '#9775fa' : '#845ef7'}"/>`).join('');
+const bush = (x, y, r, rose) => [[0, 0, 1], [-r * .7, r * .25, .75], [r * .7, r * .25, .75]]
+  .map(([dx, dy, k], i) => `<circle cx="${x + dx}" cy="${y + dy}" r="${r * k}" fill="${['#2b8a3e', '#2f9e44', '#37b24d'][i]}"/>`).join('') +
+  (rose ? [[-5, -3], [4, -6], [6, 3], [-2, 4], [-8, 4]].map(([dx, dy]) => `<circle cx="${x + dx * r / 12}" cy="${y + dy * r / 12}" r="2.3" fill="${rose}"/><circle cx="${x + dx * r / 12}" cy="${y + dy * r / 12}" r="1" fill="#fff" opacity=".5"/>`).join('') : '');
+const butterfly = (x, y, c, c2, d) => `<g transform="translate(${x} ${y})"><g class="bfly" style="animation-delay:${d}s">
+  <g class="bwings"><ellipse cx="-4.5" cy="-2.5" rx="4.5" ry="3.6" fill="${c}"/><ellipse cx="4.5" cy="-2.5" rx="4.5" ry="3.6" fill="${c}"/>
+  <ellipse cx="-3.4" cy="2.6" rx="3" ry="2.4" fill="${c2}"/><ellipse cx="3.4" cy="2.6" rx="3" ry="2.4" fill="${c2}"/>
+  <circle cx="-4.5" cy="-2.8" r="1.2" fill="#fff" opacity=".8"/><circle cx="4.5" cy="-2.8" r="1.2" fill="#fff" opacity=".8"/></g>
+  <ellipse rx="1" ry="4.2" fill="#343a40"/><path d="M-.5 -4 l-2 -3 M.5 -4 l2 -3" stroke="#343a40" stroke-width=".6"/></g></g>`;
+const bee = (x, y, d) => `<g transform="translate(${x} ${y})"><g class="bee" style="animation-delay:${d}s">
+  <ellipse class="bwings" cx="0" cy="-3.5" rx="3.2" ry="2.2" fill="#fff" opacity=".85"/>
+  <ellipse rx="4.2" ry="3" fill="#fcc419"/><rect x="-1.6" y="-3" width="1.4" height="6" fill="#212529"/><rect x="1.2" y="-2.8" width="1.3" height="5.6" fill="#212529"/>
+  <circle cx="3.6" cy="-.5" r=".7" fill="#212529"/></g></g>`;
+// Cottage garden left of the river: hedge with roses, sunflowers, two soil beds, a stone path through a gated fence
+const garden = () => {
+  const GATE = [138, 168];
+  let g = '';
+  g += [150, 174, 198, 226, 254].map((x, i) => sunflower(x, 352, 26 + (i % 2) * 7)).join('');
+  for (let x = 6, i = 0; x < 300; x += 22, i++) g += bush(x, 350, 12 + (i % 3) * 1.5, i % 3 === 1 ? ['#e64980', '#ff6b6b', '#f783ac'][(i / 3 | 0) % 3] : ''); // every third bush is a rose bush
+  g += `<rect x="10" y="361" width="${GATE[0] - 14}" height="22" rx="10" fill="#8d5a3b"/><rect x="${GATE[1] + 4}" y="361" width="${300 - GATE[1] - 6}" height="22" rx="10" fill="#8d5a3b"/>`;
+  for (let x = 18, i = 0; x < GATE[0] - 6; x += 11, i++) g += tulip(x, 365, ['#ff6b6b', '#f783ac', '#ffd43b', '#ff922b'][i % 4]) + tulip(x + 5, 373, ['#f783ac', '#ffd43b', '#ff6b6b', '#ff922b'][i % 4]);
+  for (let x = GATE[1] + 10, i = 0; x < 294; x += 8, i++) g += lavender(x, 375) + (i % 2 ? flower(x + 4, 378, '#ffffff', .7) : '');
+  g += [[153, 413, 9], [151, 401, 8], [155, 390, 7], [151, 380, 6], [154, 371, 5.5], [152, 362, 5]]
+    .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .55}" fill="#dee2e6" stroke="#adb5bd" stroke-width="1"/>`).join('');
+  for (let x = 14, i = 0; x < 300; x += 12, i++) if (x < GATE[0] - 4 || x > GATE[1] + 4) g += flower(x, 394, FLOWER_COLORS[i % 6], .8);
+  // birdhouse on a post
+  g += `<rect x="296" y="330" width="3" height="68" fill="#7a4b26"/><rect x="289" y="318" width="17" height="15" fill="#ffd8a8"/>
+    <path d="M286 319 L297.5 308 L309 319Z" fill="#e03131"/><circle cx="297.5" cy="325" r="3" fill="#5c3d2e"/>`;
+  // white picket fence with an open gateway
+  for (let x = 10; x < 298; x += 14) if (x + 8 < GATE[0] || x > GATE[1]) g += `<path d="M${x} 422 v-16 l4 -4 l4 4 v16Z" fill="#fff"/>`;
+  g += `<rect x="8" y="410" width="${GATE[0] - 8}" height="3" fill="#fff"/><rect x="8" y="417" width="${GATE[0] - 8}" height="3" fill="#fff"/>
+    <rect x="${GATE[1]}" y="410" width="${298 - GATE[1]}" height="3" fill="#fff"/><rect x="${GATE[1]}" y="417" width="${298 - GATE[1]}" height="3" fill="#fff"/>
+    <rect x="${GATE[0] - 4}" y="398" width="6" height="25" fill="#f1f3f5"/><rect x="${GATE[1] - 2}" y="398" width="6" height="25" fill="#f1f3f5"/>`;
+  g += butterfly(60, 372, '#ff922b', '#e8590c', 0) + butterfly(210, 362, '#74c0fc', '#4dabf7', -3) + butterfly(110, 345, '#f783ac', '#e64980', -6) + butterfly(800, 360, '#ffd43b', '#fab005', -2);
+  g += bee(230, 368, 0) + bee(70, 380, -1) + bee(840, 400, -.5);
+  return g;
+};
 const grapes = (x, y, s, c) => [[0, 0], [5, 0], [-5, 0], [2.5, 4.5], [-2.5, 4.5], [0, 9]]
   .map(([dx, dy]) => `<circle cx="${x + dx * s}" cy="${y + dy * s}" r="${3 * s}" fill="${c}"/>`).join('') +
   `<circle cx="${x - 1.5 * s}" cy="${y - s}" r="${1.2 * s}" fill="#fff" opacity=".55"/>`;
@@ -454,13 +514,14 @@ const balloonSvg = c => `<svg viewBox="0 0 90 130" width="110" height="158">
 const ARROW = '<svg width="70" height="14" viewBox="0 0 50 10"><line x1="0" y1="5" x2="42" y2="5" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="40,1 50,5 40,9" fill="#ccc"/><polygon points="0,1 8,5 0,9" fill="#e63946"/></svg>';
 
 function arcade(lv, idx, kind) {
-  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, s = S(), m = prog.speed * (lv.boost || 1);
+  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, s = S();
+  const clock = () => prog.speed * (lv.boost || 1); // speed slider = game clock, so it can change mid-game
   const GOAL = isDrill(lv) ? 25 : 15, ramp = Math.min(lv.tier, 17);
   const avgLen = Array.from({ length: 40 }, () => target(lv).length).reduce((a, b) => a + b) / 40;
   const lenF = 1 + (avgLen - 1) * .3; // longer words → slower, sparser targets
   const archery = kind === 'balloon', bx = W / 2, by = H - 70; // bow center
-  const speed = (1 + ramp * .05) * m, every = Math.max(archery ? 1 : .7, (archery ? 2 : 1.6) - ramp * .05) / m * lenF;
-  let lives = 5, objs = [], arrows = [], lock = null, spawnT = 0, chirpT = 2, last = performance.now(), raf, alive = true, bow;
+  const speed = 1 + ramp * .05, every = Math.max(archery ? 1 : .7, (archery ? 2 : 1.6) - ramp * .05) * lenF;
+  let lives = 5, objs = [], arrows = [], lock = null, spawnT = 0, chirpT = 2, last = performance.now(), raf, alive = true, bow, hold = false, pausedAt;
   if (archery) {
     st.insertAdjacentHTML('beforeend', SCENE +
       // [top, seconds to cross, start offset, size]: a small flock plus a couple of loners
@@ -492,7 +553,7 @@ function arcade(lv, idx, kind) {
       o.t = Math.random() * 6;
     } else {
       el.innerHTML = `<span class="e">${rand(FRUITS)}</span><span class="k">${w}</span>`;
-      o.g = 280 * speed * m / (lenF * lenF); // air time scales ~lenF/m
+      o.g = 280 * speed / (lenF * lenF); // air time scales with word length
       o.vy = -Math.sqrt(2 * o.g * H * (.55 + Math.random() * .25)); // peaks 55–80% up the screen
       o.vx = (W / 2 - o.x) * (.02 + Math.random() * .08); // slight drift inward, stays spread out
       o.r = 0; o.spin = (Math.random() - .5) * 200; o.e = el.firstChild;
@@ -503,7 +564,9 @@ function arcade(lv, idx, kind) {
 
   function frame(now) {
     if (!alive) return;
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const rdt = Math.min(.05, (now - last) / 1000); last = now;
+    if (hold) { raf = requestAnimationFrame(frame); return; }
+    const dt = rdt * clock();
     if ((spawnT -= dt) <= 0) { spawn(); spawnT = every; }
     if (archery && (chirpT -= dt) <= 0) { sfx.chirp(); chirpT = 3 + Math.random() * 5; }
     for (const o of [...objs]) {
@@ -522,7 +585,7 @@ function arcade(lv, idx, kind) {
       }
     }
     for (const a of [...arrows]) { // arrows home in on their balloon
-      const [tx, ty] = aimAt(a.o), dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), step = 1500 * dt;
+      const [tx, ty] = aimAt(a.o), dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), step = 1500 * rdt; // arrows stay fast at any game speed
       if (d <= step) {
         arrows.splice(arrows.indexOf(a), 1); a.el.remove(); hit(a.o);
         if (!alive) return;
@@ -575,6 +638,7 @@ function arcade(lv, idx, kind) {
       lock = null; o.el.classList.remove('lock');
       archery ? shoot(o) : hit(o);
     },
+    pause(on) { hold = on; if (on) pausedAt = performance.now(); else s.t0 += performance.now() - pausedAt; },
     stop() { alive = false; cancelAnimationFrame(raf); },
   };
 }
@@ -587,9 +651,9 @@ function race(lv, idx) {
   tx.classList.remove('hidden');
   tx.innerHTML = [...text].map(c => `<span>${c}</span>`).join('');
   // rival: ~10 wpm at the first level → ~32 wpm at the last (times speed slider and level boost)
-  const spans = tx.children, cps = (.8 + lv.tier * .045) * prog.speed * (lv.boost || 1), track = st.clientWidth - 150;
+  const spans = tx.children, cps = .8 + lv.tier * .045, track = st.clientWidth - 150;
   const you = $('#you'), rival = $('#rival'), big = $('#big');
-  let pos = 0, go = false, t0, last, raf, rev = 0, eng, lead = null;
+  let pos = 0, go = false, t0, last, raf, rev = 0, eng, lead = null, rivalC = 0, hold = false, pausedAt;
   const timers = [];
   const place = (el, p) => el.style.left = (10 + p * track) + 'px';
   const show = () => hud(`${lv.name.toUpperCase()} · 🏎️ you vs 🚙 rival`, `${Math.round(100 * pos / text.length)}%`, `${acc(s)}% accuracy`, `combo ${s.combo}`);
@@ -604,9 +668,11 @@ function race(lv, idx) {
   }, i * 700)));
 
   function frame(now) {
-    const dt = (now - last) / 1000; last = now;
+    const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (hold) { raf = requestAnimationFrame(frame); return; }
     rev -= rev * 2.5 * dt; eng.set(55 + rev * 22); // engine revs while you type
-    const rp = Math.min(1, (now - t0) / 1000 * cps / text.length);
+    rivalC += dt * cps * prog.speed * (lv.boost || 1); // live speed slider
+    const rp = Math.min(1, rivalC / text.length);
     place(rival, rp);
     const diff = pos / text.length - rp;
     const l = diff > .03 ? true : diff < -.03 ? false : lead;
@@ -634,6 +700,12 @@ function race(lv, idx) {
       }
       show();
     },
+    pause(on) {
+      if (!go) return false; // not during the countdown
+      hold = on;
+      if (on) { pausedAt = performance.now(); eng.stop(); eng = null; }
+      else { const d = performance.now() - pausedAt; t0 += d; s.t0 += d; eng = engine(); }
+    },
     stop() { go = false; timers.forEach(clearTimeout); cancelAnimationFrame(raf); eng?.stop(); hint(null); },
   };
 }
@@ -658,20 +730,42 @@ function finish(idx, win, s, extra) {
 }
 $('#over').onclick = e => { const a = e.target.dataset.a; if (a) a === 'menu' ? showMenu() : start(+a); };
 
+let paused = false, curIdx = 0;
+function setPaused(on) {
+  paused = on;
+  $('#pause').classList.toggle('hidden', !on);
+  $('#stage').classList.toggle('paused', on);
+  const svg = $('#stage svg.scene');
+  if (svg) on ? svg.pauseAnimations() : svg.unpauseAnimations(); // the boat uses SVG animation
+  $('#pauseBtn').textContent = on ? '▶ Resume (Esc)' : '⏸ Pause (Esc)';
+}
+function togglePause() {
+  if (!cur) return;
+  if (paused) cur.pause(false);
+  else if (cur.pause(true) === false) return; // e.g. race countdown
+  setPaused(!paused);
+}
+$('#pause').onclick = e => {
+  const a = e.target.dataset.p;
+  if (a === 'resume') togglePause(); else if (a === 'restart') start(curIdx); else if (a === 'menu') showMenu();
+};
+$('#pauseBtn').onclick = () => { togglePause(); $('#pauseBtn').blur(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && cur && !paused) togglePause(); });
+
 function start(i) {
-  cur?.stop(); document.activeElement?.blur();
+  cur?.stop(); document.activeElement?.blur(); setPaused(false); curIdx = i;
   $('#over').classList.add('hidden'); $('#menu').classList.add('hidden'); $('#play').classList.remove('hidden');
   const lv = curLv = LEVELS[i];
   drawKb(lv);
   const fresh = lv.name === 'Review' ? '' : lv.fresh.map(k => k === 'shift' ? '<b>Shift</b> opposite hand' : `<b>${k.toUpperCase()}</b> ${FNAME[FINGERS[k]]}`).join(' · ');
-  $('#newkeys').innerHTML = (lv.desc ? lv.desc + (fresh ? ` · New: ${fresh}` : '') : `New keys: ${fresh}`) + ` · speed ${prog.speed}×`;
+  $('#newkeys').innerHTML = lv.desc ? lv.desc + (fresh ? ` · New: ${fresh}` : '') : `New keys: ${fresh}`;
   const st = $('#stage'); st.className = prog.game; st.innerHTML = '';
   $('#text').classList.add('hidden');
   cur = prog.game === 'race' ? race(lv, i) : arcade(lv, i, prog.game);
 }
 
 function showMenu() {
-  cur?.stop(); cur = null;
+  cur?.stop(); cur = null; setPaused(false);
   $('#over').classList.add('hidden'); $('#play').classList.add('hidden'); $('#menu').classList.remove('hidden');
   document.querySelectorAll('.games button').forEach(b => b.classList.toggle('on', b.dataset.g === prog.game));
   $('#levels').innerHTML = [...new Set(LEVELS.map(l => l.stage))].map(stage => `<div class="row"><h3>${stage}</h3>${LEVELS.map((lv, i) => lv.stage !== stage ? '' :
@@ -681,16 +775,24 @@ function showMenu() {
 $('#levels').onclick = e => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); };
 document.querySelectorAll('.games button').forEach(b => b.onclick = () => { prog.game = b.dataset.g; save(); showMenu(); });
 $('#back').onclick = showMenu;
-const spd = $('#speed'), spdLabel = () => $('#speedv').textContent = prog.speed + '×';
-spd.value = prog.speed; spdLabel();
-spd.oninput = () => { prog.speed = +spd.value; save(); spdLabel(); };
+// Speed sliders (menu, in-game bar, pause card) stay in sync; games read prog.speed live
+const syncSpeed = () => {
+  document.querySelectorAll('.spd').forEach(e => e.value = prog.speed);
+  document.querySelectorAll('.spdv').forEach(e => e.textContent = prog.speed + '×');
+};
+document.querySelectorAll('.spd').forEach(e => {
+  e.oninput = () => { prog.speed = +e.value; save(); syncSpeed(); };
+  e.onchange = () => e.blur(); // hand the keyboard back to the game
+});
+syncSpeed();
 $('#mute').onclick = () => { muted = !muted; A(); master.gain.value = muted ? 0 : 1; $('#mute').textContent = muted ? '🔇' : '🔊'; };
 $('#reset').onclick = () => { if (confirm('Reset all progress?')) { localStorage.removeItem(SAVE); location.reload(); } };
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') return showMenu();
+  if (e.key === 'Escape') return cur ? togglePause() : showMenu();
+  if (e.key === 'Enter' && paused) return togglePause();
   if (e.key === 'Enter' && !$('#over').classList.contains('hidden')) return $('#over .on').click();
-  if (!cur || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!cur || paused || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault(); // stop space scrolling / "/" quick-find
   cur.key(curLv.caps ? e.key : e.key.toLowerCase()); // case only matters once capitals are taught
 });
