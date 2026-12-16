@@ -18,7 +18,7 @@ button:disabled{opacity:.3;cursor:not-allowed}
 .games{display:flex;gap:10px;justify-content:center;margin:12px 0 18px}
 .games button{font-size:18px}
 .row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap;justify-content:center}
-.row h3{width:100px;margin:0;text-align:right;font-size:15px;opacity:.8}
+.row h3{width:110px;margin:0;text-align:right;font-size:15px;opacity:.8}
 .lvl{min-width:84px;font-family:ui-monospace,monospace;font-size:17px}
 .lvl small{display:block;font-size:12px;color:#ffb703;min-height:14px}
 #play{display:flex;flex-direction:column;align-items:center;width:min(900px,96vw)}
@@ -32,6 +32,10 @@ button:disabled{opacity:.3;cursor:not-allowed}
 @keyframes spin{to{transform:rotate(360deg)}}
 .flow{stroke-dasharray:8 18;animation:flow 1.6s linear infinite}
 @keyframes flow{to{stroke-dashoffset:-26}}
+.fish{transform-box:fill-box;transform-origin:center;animation:jump 6s ease-in-out infinite;opacity:0}
+@keyframes jump{0%{transform:translate(0,0) rotate(-55deg);opacity:1}12%{transform:translate(25px,-50px) rotate(0)}24%{transform:translate(50px,0) rotate(55deg);opacity:1}25%,100%{transform:translate(50px,0);opacity:0}}
+.splash{transform-box:fill-box;transform-origin:center;animation:splash 6s ease-out infinite;opacity:0}
+@keyframes splash{0%{transform:scale(.3);opacity:1}8%{transform:scale(1.8);opacity:0}100%{opacity:0}}
 .bird{position:absolute;left:-60px;animation:drift linear infinite;pointer-events:none}
 .bird svg{display:block;animation:flap .4s ease-in-out infinite alternate}
 @keyframes flap{to{transform:scaleY(-.5)}}
@@ -49,10 +53,13 @@ button:disabled{opacity:.3;cursor:not-allowed}
 #stage.race{height:240px;background:#444b57}
 .obj{position:absolute;left:0;top:0;width:80px;height:90px;text-align:center}
 .obj .e{font-size:64px;line-height:80px;display:block}
-.obj .k{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:#fff;color:#111;font:bold 22px/30px ui-monospace,monospace;min-width:30px;border-radius:8px;box-shadow:0 2px 4px #0006}
+.obj .k{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:#fff;color:#111;font:bold 22px/30px ui-monospace,monospace;min-width:30px;padding:0 6px;white-space:nowrap;border-radius:8px;box-shadow:0 2px 4px #0006}
+.obj .k u{text-decoration:none;color:#2f9e44}
+.obj.lock .k{outline:3px solid #ffb703;z-index:2}
 .balloon .obj{width:110px;height:158px;z-index:1}
 .balloon .obj svg{display:block;filter:drop-shadow(0 8px 6px #0004)}
 .balloon .obj .k{top:44px;font-size:28px;line-height:38px;min-width:40px}
+.balloon .obj.w .k{font-size:21px;line-height:32px}
 .fx{position:absolute;pointer-events:none;font-size:64px;line-height:80px;width:80px;height:80px;text-align:center}
 .burst{width:120px;height:120px;border:10px dotted;border-radius:50%;animation:boom .35s ease-out forwards}
 .boom{animation:boom .35s ease-out forwards}
@@ -75,9 +82,10 @@ button:disabled{opacity:.3;cursor:not-allowed}
 #text .d{color:#6ee7a8}
 #text .c{background:#ffb703;color:#141a2e;border-radius:4px}
 #text .x{background:#e63946;color:#fff}
-#kb{margin:16px 0 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#kb{margin:16px 0 8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .kr{display:flex;gap:6px}
-.kr:nth-child(2){margin-left:22px}.kr:nth-child(3){margin-left:56px}
+.kr:nth-child(2){margin-left:24px}.kr:nth-child(3){margin-left:36px}.kr:nth-child(5){margin-left:150px}
+.key.shift{width:66px;font-size:12px}.kr .shift:last-child{width:96px}
 .key{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;font:bold 18px ui-monospace,monospace;background:#232a45;color:#4a5275;position:relative;transition:transform .05s}
 .key.u{color:#141a2e}
 .key.u.f0{background:#f4a3c0}.key.u.f1{background:#ffd166}.key.u.f2{background:#8bd3ff}.key.u.f3{background:#95e39a}
@@ -103,7 +111,7 @@ button:disabled{opacity:.3;cursor:not-allowed}
 <button id="mute" title="Sound on/off">🔊</button>
 
 <div id="menu">
-  <p class="sub">One row at a time, two mirror keys per level. Pick a game, then a level.</p>
+  <p class="sub">From single keys to full paragraphs, one step at a time. Pick a game, then a level.</p>
   <div class="games">
     <button data-g="race">🏎️ Race</button>
     <button data-g="fruit">🍉 Fruit Slice</button>
@@ -130,33 +138,112 @@ button:disabled{opacity:.3;cursor:not-allowed}
 const $ = s => document.querySelector(s);
 const rand = a => a[Math.random() * a.length | 0];
 
-// ---- Levels: each row taught as mirror pairs (same finger, opposite hands), then a row review ----
-const ROWS = [
-  ['Home row',   [['f','j'],['d','k'],['s','l'],['a',';'],['g','h']]],
-  ['Top row',    [['r','u'],['e','i'],['w','o'],['q','p'],['t','y']]],
-  ['Bottom row', [['v','m'],['c',','],['x','.'],['z','/'],['b','n']]],
-];
+const FINGERS = {};
+['1qaz', '2wsx', '3edc', '45rfvtgb', '67yhnujm', '8ik,', '9ol.', "0p;/'"].forEach((ks, i) => { for (const k of ks) FINGERS[k] = i; });
+const FNAME = ['left pinky', 'left ring', 'left middle', 'left index', 'right index', 'right middle', 'right ring', 'right pinky'];
+const SHIFTED = { '?': '/', '!': '1', '"': "'", ':': ';' };
+const base = ch => SHIFTED[ch] || ch.toLowerCase();               // physical key for a character
+const shifted = ch => ch in SHIFTED || ch !== ch.toLowerCase();
+
+// ---- Curriculum: beginner → advanced, unlocked in this order ----
 const LEVELS = [];
-{
+// Key drills: mirror pairs (same finger, opposite hands) then a review; keys accumulate across groups
+function keyDrills(groups, tier) {
   const learned = [];
-  for (const [row, pairs] of ROWS) {
-    const rowKeys = [];
+  for (const [stage, pairs] of groups) {
+    const all = [];
     for (const p of pairs) {
-      rowKeys.push(...p); learned.push(...p);
-      LEVELS.push({ row, name: p.join(' '), fresh: p, pool: [...learned] });
+      all.push(...p); learned.push(...p);
+      LEVELS.push({ stage, name: p.join(' '), fresh: p, pool: [...learned], tier: tier++ });
     }
-    LEVELS.push({ row, name: 'Review', fresh: rowKeys, pool: [...learned] });
+    LEVELS.push({ stage, name: 'Review', desc: `Review: every ${stage.toLowerCase()} key`, fresh: all, pool: [...learned], tier: tier++ });
   }
 }
-console.assert(LEVELS.length === 18 && LEVELS[0].pool.join('') === 'fj' && LEVELS[5].pool.length === 10, 'level build broken');
+let tier = 18;
+const add = (stage, levels) => levels.forEach(l => LEVELS.push({ stage, tier: tier++, ...l }));
+const words = s => s.split(' ');
 
-const FINGERS = {};
-['qaz','wsx','edc','rfvtgb','yhnujm','ik,','ol.','p;/'].forEach((ks, i) => { for (const k of ks) FINGERS[k] = i; });
-const FNAME = ['left pinky','left ring','left middle','left index','right index','right middle','right ring','right pinky'];
+keyDrills([
+  ['Home row',   [['f','j'], ['d','k'], ['s','l'], ['a',';'], ['g','h']]],
+  ['Top row',    [['r','u'], ['e','i'], ['w','o'], ['q','p'], ['t','y']]],
+  ['Bottom row', [['v','m'], ['c',','], ['x','.'], ['z','/'], ['b','n']]],
+], 0);
+
+const COMMON = words('the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us');
+const LONG = words('keyboard practice beautiful together important different question remember sentence mountain elephant chocolate adventure butterfly wonderful champion vineyard rainbow');
+add('Words', [
+  { name: 'Home', desc: 'Real words using only the home row', words: words('as ask asks dad sad lad lads fad gas has had all fall falls hall flask glass salad dash flash shall half lash gala alas lag flag flags slash hash sash class glad add adds') },
+  { name: '+Top', desc: 'Words from the home and top rows', words: words('the that this they there their her here we were where what who why it is if its of or our out are art eat tea sea see fit quit side ride light right tight style quiet water tired story hope type play old gold free tree house worry poetry pretty yellow') },
+  { name: '+Bottom', desc: 'Short words with bottom-row letters', words: words('van man can men ban box mix fox zoo zip buzz cab jab bin vine cave move came name next back black much sun bus calm zone exam menu') },
+  { name: 'Top 100', desc: 'The most common English words', words: COMMON },
+  { name: 'Long', desc: 'Longer words: keep a steady rhythm', words: LONG },
+  { name: 'Tricky', desc: 'Awkward reaches and double letters', words: words('minimum aluminum museum unusual bubble puzzle zebra quiz jazz exceed squeeze rhythm lynx awkward pumpkin vacuum') },
+]);
+add('Capitals', [
+  { name: 'Names', desc: 'Hold Shift with the opposite hand', words: words('Alex Sara Dave Kate Tom Mia Leo Zoe Ben Nina Omar Priya Jack Lily Ravi Yuki Emma Hugo Ivy Gabe') },
+  { name: 'Places', desc: 'Days, months and places', words: words('Monday Friday Sunday April June London Paris Tokyo Dhaka Cairo Berlin Sydney Canada Japan Brazil Nile Amazon') },
+  { name: 'Sentences', desc: 'Capital first letter, full stop at the end', sentences: ['The sun is hot.', 'Mia has a red kite.', 'Leo can swim fast.', 'We go to Paris in June.', 'Tom likes green apples.', 'Zoe and Ben play chess.', 'Dhaka is a busy city.', 'The dog ran home.'] },
+]);
+add('Punctuation', [
+  { name: ', .', desc: 'Commas and full stops', sentences: ['Red, blue, and green.', 'Yes, I can help.', 'Wait, look at that.', 'Eggs, milk, and bread.', 'First, open the box.', 'Well, that was fun.', 'Sam, Ivy, and Leo came.', 'After lunch, we rest.'] },
+  { name: "'", desc: 'Apostrophes', words: words("don't can't it's I'm we're you'll they've she's isn't won't let's that's who's I'd") },
+  { name: '? !', desc: 'Questions and exclamations', sentences: ['Are you ready?', 'What time is it?', 'Wow, look at that!', 'Can we go now?', 'That was amazing!', 'Where is my hat?', 'Run, run, run!', 'Who wants pizza?'] },
+  { name: '" : ;', desc: 'Quotes, colons and semicolons', sentences: ['She said, "Hello."', '"Stop!" he yelled.', 'Note: be on time.', 'Bring three things: pen, book, and bag.', 'He asked, "Why not?"', 'I came; I saw; I typed.', 'Rule one: have fun.', '"Yes," said Mia.'] },
+]);
+keyDrills([['Numbers', [['4','7'], ['3','8'], ['2','9'], ['1','0'], ['5','6']]]], 4);
+add('Numbers', [
+  { name: 'In text', desc: 'Numbers inside real sentences', sentences: ['I have 3 cats.', 'Call me at 5 pm.', 'We need 12 eggs.', 'The year is 2026.', 'Read page 48 of 250.', 'Buy 2 apples and 7 pears.', 'Room 101 is open.', 'It costs 15 dollars.', 'The train leaves at 9 or 10.'] },
+]);
+const SHORT = ['I like to read.', 'The cat sat on the mat.', 'We play in the park.', 'She drinks warm tea.', 'Birds sing at dawn.', 'He fixed the old bike.', 'Fish swim in the river.', 'The boat is blue.', 'Grapes grow on vines.'];
+const PANGRAMS = ['The quick brown fox jumps over the lazy dog.', 'How vexingly quick daft zebras jump!', 'Sphinx of black quartz, judge my vow.', 'The five boxing wizards jump quickly.', 'Jackdaws love my big sphinx of quartz.', 'Quick zephyrs blow, vexing daft Jim.'];
+const PROVERBS = ['Practice makes perfect.', 'Slow and steady wins the race.', 'Actions speak louder than words.', 'Every cloud has a silver lining.', 'Where there is a will, there is a way.', 'The early bird catches the worm.', "Don't count your chickens before they hatch.", 'Knowledge is power.'];
+const PARAGRAPHS = [
+  'The river ran past the old mill. Children waved from the bridge as a red boat drifted by. Somewhere in the vineyard, a bird began to sing.',
+  'Typing is a skill built one key at a time. Keep your fingers on the home row, look at the screen, and let your hands learn the way.',
+  'On Saturday, Leo and Mia picked 24 bunches of grapes. "That\'s a record!" said Leo. They sold them at the market for 3 dollars each.',
+  'Every expert was once a beginner. Small, steady steps add up: ten minutes a day becomes an hour a week, and soon your fingers fly.',
+];
+add('Sentences', [
+  { name: 'Short', desc: 'Short everyday sentences', sentences: SHORT },
+  { name: 'Pangrams', desc: 'Sentences that use every letter', sentences: PANGRAMS },
+  { name: 'Proverbs', desc: 'Longer sentences with a rhythm', sentences: PROVERBS },
+  { name: 'Paragraph', desc: 'Full paragraphs: everything together', sentences: PARAGRAPHS },
+]);
+add('Mastery', [
+  { name: 'Speed', desc: 'Common and long words, 30% faster', words: [...COMMON, ...LONG], boost: 1.3 },
+  { name: 'Final', desc: 'Every sentence and paragraph, 20% faster', sentences: [...SHORT, ...PANGRAMS, ...PROVERBS, ...PARAGRAPHS], boost: 1.2 },
+]);
+
+// Text levels: derive which keys they use, which keys are new, and whether case matters
+{
+  const seen = new Set();
+  for (const lv of LEVELS) {
+    const text = (lv.words || lv.sentences || []).join(' ');
+    if (text) {
+      const ks = new Set();
+      for (const ch of text) if (ch !== ' ') { ks.add(base(ch)); if (shifted(ch)) ks.add('shift'); }
+      lv.pool = [...ks]; lv.fresh = lv.pool.filter(k => !seen.has(k)); lv.caps = /[A-Z]/.test(text);
+    }
+    lv.pool.forEach(k => seen.add(k));
+  }
+}
+console.assert(LEVELS[0].pool.join('') === 'fj' && LEVELS[5].pool.length === 10 && LEVELS[17].pool.length === 30
+  && LEVELS.every(l => l.pool.every(k => k === 'shift' || k in FINGERS)), 'level build broken: a level uses a key the keyboard lacks');
 
 // 60% new keys, 40% anything learned so far
 const pick = lv => Math.random() < .6 ? rand(lv.fresh) : rand(lv.pool);
 const chunk = (lv, n) => Array.from({ length: n }, () => pick(lv)).join('');
+const isDrill = lv => !lv.words && !lv.sentences;
+const target = lv => lv.words ? rand(lv.words) : lv.sentences ? rand(rand(lv.sentences).split(' ')) : pick(lv);
+function raceText(lv) {
+  if (lv.words) return Array.from({ length: 10 }, () => rand(lv.words)).join(' ');
+  if (lv.sentences) {
+    const out = [], left = [...lv.sentences].sort(() => Math.random() - .5);
+    while (out.join(' ').length < 70 && left.length) out.push(left.pop());
+    return out.join(' ');
+  }
+  return Array.from({ length: 10 }, () => chunk(lv, 2 + (Math.random() * 3 | 0))).join(' ');
+}
 
 // ---- Progress ----
 const SAVE = 'typing-arcade';
@@ -214,27 +301,34 @@ function engine() {
 }
 
 // ---- Shared UI ----
-const S = () => ({ hits: 0, wrong: 0, combo: 0, best: 0 });
-const acc = s => s.hits + s.wrong ? Math.round(100 * s.hits / (s.hits + s.wrong)) : 100;
+// keys = correct keystrokes (accuracy/WPM), hits = targets finished
+const S = () => ({ keys: 0, hits: 0, wrong: 0, combo: 0, best: 0, t0: performance.now() });
+const acc = s => s.keys + s.wrong ? Math.round(100 * s.keys / (s.keys + s.wrong)) : 100;
+const wpm = s => Math.round(s.keys / 5 / ((performance.now() - s.t0) / 60000));
 const good = s => { s.hits++; s.combo++; s.best = Math.max(s.best, s.combo); };
 const bad = s => { s.wrong++; s.combo = 0; };
 const hud = (...items) => $('#hud').innerHTML = items.map(t => `<span>${t}</span>`).join('');
 
+const KB = ['1234567890', 'qwertyuiop', "asdfghjkl;'", 'zxcvbnm,./'];
 function drawKb(lv) {
-  $('#kb').innerHTML = ['qwertyuiop', 'asdfghjkl;', 'zxcvbnm,./'].map(r => `<div class="kr">${[...r].map(k => {
-    const f = FINGERS[k];
-    return `<div class="key f${f < 4 ? f : 7 - f}${lv.pool.includes(k) ? ' u' : ''}${lv.fresh.includes(k) ? ' new' : ''}${'fj'.includes(k) ? ' bump' : ''}" data-k="${k}">${k}</div>`;
-  }).join('')}</div>`).join('') + '<div class="kr"><div class="key sp" data-k=" ">space</div></div>';
+  const cls = (k, f) => `key f${f < 4 ? f : 7 - f}${lv.pool.includes(k) ? ' u' : ''}${lv.fresh.includes(k) ? ' new' : ''}`;
+  const shift = side => `<div class="${cls('shift', 0)} shift" data-k="shift-${side}">shift</div>`;
+  $('#kb').innerHTML = KB.map((r, i) => `<div class="kr">${i === 3 ? shift('l') : ''}${[...r].map(k =>
+    `<div class="${cls(k, FINGERS[k])}${k === 'f' || k === 'j' ? ' bump' : ''}" data-k="${k}">${k}</div>`).join('')}${i === 3 ? shift('r') : ''}</div>`).join('') +
+    '<div class="kr"><div class="key sp" data-k=" ">space</div></div>';
 }
 const keyEl = k => document.querySelector(`.key[data-k="${CSS.escape(k)}"]`);
 function flashKey(k, ok) {
-  const el = keyEl(k); if (!el) return;
+  const el = keyEl(base(k)); if (!el) return;
   el.classList.add(ok ? 'press' : 'bad');
   setTimeout(() => el.classList.remove('press', 'bad'), 150);
 }
-function hint(k) {
+function hint(ch) { // light the next key, plus the opposite-hand Shift when needed
   document.querySelectorAll('.key.next').forEach(e => e.classList.remove('next'));
-  if (k != null) keyEl(k)?.classList.add('next');
+  if (ch == null) return;
+  const b = base(ch);
+  keyEl(b)?.classList.add('next');
+  if (shifted(ch)) keyEl(FINGERS[b] < 4 ? 'shift-r' : 'shift-l')?.classList.add('next');
 }
 
 // ---- Fruit Slice + Balloon Pop (same loop, different physics) ----
@@ -251,6 +345,40 @@ const BOW = `<svg viewBox="-40 -40 80 80" width="140" height="140">
 // Sunny meadow with a river; drawn bottom-anchored so it fills any stage width
 const tree = (x, y, s) => `<rect x="${x - 3 * s}" y="${y - 6 * s}" width="${6 * s}" height="${14 * s}" fill="#7a4b26"/>
   <circle cx="${x}" cy="${y - 18 * s}" r="${16 * s}" fill="#2f9e44"/><circle cx="${x - 9 * s}" cy="${y - 10 * s}" r="${11 * s}" fill="#37b24d"/><circle cx="${x + 9 * s}" cy="${y - 11 * s}" r="${11 * s}" fill="#40c057"/>`;
+const FLOWER_COLORS = ['#ff6b6b', '#f783ac', '#ffd43b', '#ffffff', '#b197fc', '#ff922b'];
+const flower = (x, y, c) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 12}" stroke="#2b8a3e" stroke-width="1.5"/>` +
+  [0, 72, 144, 216, 288].map(a => `<circle cx="${x + 4 * Math.cos(a * Math.PI / 180)}" cy="${y + 4 * Math.sin(a * Math.PI / 180)}" r="3.2" fill="${c}"/>`).join('') +
+  `<circle cx="${x}" cy="${y}" r="2.2" fill="#ffd43b"/>`;
+const garden = () => Array.from({ length: 30 }, (_, i) => flower(18 + (i * 47) % 290, 352 + (i * 29) % 50, FLOWER_COLORS[i % 6])).join('') +
+  Array.from({ length: 20 }, (_, i) => `<path d="M${10 + i * 14} 422 v-16 l4 -4 l4 4 v16Z" fill="#fff"/>`).join('') +
+  '<rect x="8" y="410" width="282" height="3" fill="#fff"/>';
+const grapes = (x, y, s, c) => [[0, 0], [5, 0], [-5, 0], [2.5, 4.5], [-2.5, 4.5], [0, 9]]
+  .map(([dx, dy]) => `<circle cx="${x + dx * s}" cy="${y + dy * s}" r="${3 * s}" fill="${c}"/>`).join('') +
+  `<circle cx="${x - 1.5 * s}" cy="${y - s}" r="${1.2 * s}" fill="#fff" opacity=".55"/>`;
+// Vine rows in perspective: [x, y, width, scale], far → near
+const vineyard = () => [[780, 336, 115, .6], [765, 354, 130, .75], [750, 374, 145, .9], [690, 418, 200, 1.2], [640, 452, 250, 1.5]].map(([x, y, w, s]) => {
+  let g = '';
+  for (let px = x; px <= x + w; px += 45 * s) g += `<rect x="${px - 1.5 * s}" y="${y - 16 * s}" width="${3 * s}" height="${22 * s}" fill="#8d5524"/>`;
+  g += `<line x1="${x}" y1="${y - 13 * s}" x2="${x + w}" y2="${y - 13 * s}" stroke="#6b4423" stroke-width="${1.2 * s}"/>`;
+  for (let lx = x + 4 * s, i = 0; lx < x + w; lx += 10 * s, i++) g += `<circle cx="${lx}" cy="${y - 13 * s + (i % 2 ? 3 : -3) * s}" r="${7 * s}" fill="${['#2f9e44', '#37b24d', '#51cf66'][i % 3]}"/>`;
+  for (let gx = x + 12 * s, i = 0; gx < x + w - 6 * s; gx += 22 * s, i++) g += grapes(gx, y - 6 * s, s, ['#7048e8', '#862e9c', '#94d82d'][i % 3]);
+  return g;
+}).join('');
+// Fish leap out of the river and splash back in (6s cycle; landing splash 24% in)
+const fish = (x, y, c, d, s) => `<g transform="translate(${x} ${y}) scale(${s})">
+  <g class="fish" style="animation-delay:${d}s"><ellipse rx="12" ry="6" fill="${c}"/><path d="M-10 0 L-20 -7 L-20 7Z" fill="${c}"/><circle cx="6" cy="-1.5" r="1.6" fill="#222"/></g>
+  <ellipse class="splash" style="animation-delay:${d}s" rx="10" ry="3" fill="none" stroke="#fff" stroke-width="2"/>
+  <ellipse class="splash" style="animation-delay:${d + 1.44}s" cx="50" rx="10" ry="3" fill="none" stroke="#fff" stroke-width="2"/></g>`;
+// Sailboat drifts down the river and back, growing as it nears, bobbing as it goes
+const BOAT = `<g><animateMotion dur="40s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"
+    path="M630 345 C640 372 600 392 578 400 C520 420 470 430 418 437 C380 445 340 455 310 462"/>
+  <g><animateTransform attributeName="transform" type="scale" values=".45;1.2;.45" keyTimes="0;.5;1" dur="40s" repeatCount="indefinite"/>
+  <g><animateTransform attributeName="transform" type="rotate" values="-4;4;-4" dur="3s" repeatCount="indefinite"/>
+    <path d="M-34 -8 L34 -8 L24 6 L-24 6Z" fill="#e8590c"/><rect x="-34" y="-11" width="68" height="4" fill="#fff"/>
+    <line x1="0" y1="-10" x2="0" y2="-60" stroke="#5c3d2e" stroke-width="3"/>
+    <path d="M3 -58 L3 -14 L32 -14Z" fill="#fff"/><path d="M-3 -52 L-3 -16 L-24 -16Z" fill="#ffe066"/>
+    <path d="M0 -60 L14 -65 L0 -70Z" fill="#e03131"/>
+  </g></g></g>`;
 const SCENE = `<svg class="scene" viewBox="0 0 900 480" preserveAspectRatio="xMidYMax slice">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e9bff"/><stop offset=".65" stop-color="#a5e3ff"/><stop offset="1" stop-color="#e3f8ff"/></linearGradient>
@@ -268,13 +396,20 @@ const SCENE = `<svg class="scene" viewBox="0 0 900 480" preserveAspectRatio="xMi
   </g>
   <path d="M0 300 Q140 220 300 280 T620 265 T900 275 V480 H0Z" fill="#b2f2bb"/>
   <path d="M0 330 Q220 285 460 325 T900 310 V480 H0Z" fill="#69db7c"/>
-  ${tree(60, 336, 1.1)}${tree(110, 330, .8)}${tree(800, 318, 1)}${tree(850, 322, 1.2)}${tree(330, 292, .6)}
-  <path d="M622 316 C585 340 640 362 562 386 C470 414 300 432 150 480 L290 480 C385 446 560 426 652 393 C705 372 612 340 640 316Z" fill="url(#water)"/>
+  ${tree(60, 336, 1.1)}${tree(110, 330, .8)}${tree(800, 318, 1)}${tree(850, 322, 1.2)}${tree(330, 292, .6)}${tree(520, 296, .5)}
+  ${garden()}
+  <path d="M600 316 C545 345 610 365 500 390 C390 418 220 440 40 480 L400 480 C500 445 640 428 700 395 C760 368 640 340 668 316Z" fill="url(#water)"/>
   <g stroke="#fff" stroke-opacity=".7" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <path class="flow" d="M631 316 C600 342 655 366 607 389 C520 420 360 440 220 480"/>
-    <path class="flow" style="animation-delay:-.8s" d="M636 330 C625 350 640 372 590 395 C500 428 380 450 260 480" stroke-opacity=".4"/>
+    <path class="flow" d="M634 318 C620 345 640 372 578 400 C520 420 470 430 418 437 C340 455 260 468 200 480"/>
+    <path class="flow" style="animation-delay:-.8s" d="M640 335 C650 360 630 385 600 405 C540 432 420 452 300 480" stroke-opacity=".4"/>
   </g>
-  <path d="M0 480 V430 Q120 405 230 440 L250 480Z M700 480 Q760 420 900 430 V480Z" fill="#40c057"/>
+  ${[[600, 372, '#ff922b', 0, .8], [560, 402, '#f06595', -2.1, 1], [320, 452, '#fcc419', -3.7, 1.25], [230, 468, '#845ef7', -1.2, 1.3], [470, 425, '#20c997', -4.6, 1.1]]
+    .map(([x, y, c, d, s]) => fish(x, y, c, d, s)).join('')}
+  ${BOAT}
+  ${vineyard()}
+  <g><rect x="388" y="452" width="124" height="28" fill="#a9713d"/>
+    ${[0, 1, 2, 3].map(i => `<line x1="388" y1="${459 + i * 7}" x2="512" y2="${459 + i * 7}" stroke="#7a4f2a" stroke-width="1.5"/>`).join('')}
+    <rect x="383" y="446" width="10" height="34" fill="#7a4f2a"/><rect x="507" y="446" width="10" height="34" fill="#7a4f2a"/></g>
 </svg>`;
 const BIRD = '<svg viewBox="0 0 24 10" width="40" height="17"><path d="M1 8 Q6 1 12 7 Q18 1 23 8" stroke="#1d3557" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
 const BALLOON_COLORS =['#ff4d6d', '#ffbe0b', '#06d6a0', '#4cc9f0', '#9b5de5', '#f15bb5', '#fb8500', '#3a86ff', '#80ed99'];
@@ -287,10 +422,13 @@ const balloonSvg = c => `<svg viewBox="0 0 90 130" width="110" height="158">
 const ARROW = '<svg width="70" height="14" viewBox="0 0 50 10"><line x1="0" y1="5" x2="42" y2="5" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="40,1 50,5 40,9" fill="#ccc"/><polygon points="0,1 8,5 0,9" fill="#e63946"/></svg>';
 
 function arcade(lv, idx, kind) {
-  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, GOAL = 25, s = S(), m = prog.speed;
+  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, s = S(), m = prog.speed * (lv.boost || 1);
+  const GOAL = isDrill(lv) ? 25 : 15, ramp = Math.min(lv.tier, 17);
+  const avgLen = Array.from({ length: 40 }, () => target(lv).length).reduce((a, b) => a + b) / 40;
+  const lenF = 1 + (avgLen - 1) * .3; // longer words → slower, sparser targets
   const archery = kind === 'balloon', bx = W / 2, by = H - 70; // bow center
-  const speed = (1 + idx * .05) * m, every = Math.max(archery ? 1 : .7, (archery ? 2 : 1.6) - idx * .05) / m;
-  let lives = 5, objs = [], arrows = [], spawnT = 0, chirpT = 2, last = performance.now(), raf, alive = true, bow;
+  const speed = (1 + ramp * .05) * m, every = Math.max(archery ? 1 : .7, (archery ? 2 : 1.6) - ramp * .05) / m * lenF;
+  let lives = 5, objs = [], arrows = [], lock = null, spawnT = 0, chirpT = 2, last = performance.now(), raf, alive = true, bow;
   if (archery) {
     st.insertAdjacentHTML('beforeend', SCENE +
       // [top, seconds to cross, start offset, size]: a small flock plus a couple of loners
@@ -302,7 +440,7 @@ function arcade(lv, idx, kind) {
   }
   const aimAt = o => [o.x + 55, o.y + 61]; // balloon body center
   const show = () => hud(lv.name.toUpperCase(), '❤️'.repeat(lives) + '🖤'.repeat(5 - lives), `${s.hits} / ${GOAL}`, `${acc(s)}% accuracy`, `combo ${s.combo}`);
-  const remove = o => { objs.splice(objs.indexOf(o), 1); o.el.remove(); };
+  const remove = o => { objs.splice(objs.indexOf(o), 1); o.el.remove(); if (o === lock) lock = null; };
   const fx = (x, y, html, cls, ms, style = '') => {
     const d = document.createElement('div');
     d.className = 'fx ' + cls; d.style.cssText = `left:${x}px;top:${y}px;${style}`; d.innerHTML = html;
@@ -310,23 +448,24 @@ function arcade(lv, idx, kind) {
   };
 
   function spawn() {
-    const k = pick(lv), el = document.createElement('div'), o = { k, el, x: 30 + Math.random() * (W - 120), y: H };
-    el.className = 'obj';
+    const w = target(lv), el = document.createElement('div'), o = { w, i: 0, el, x: 30 + Math.random() * (W - 120), y: H };
+    el.className = w.length > 1 ? 'obj w' : 'obj';
     if (archery) { // drift in from either side across the upper sky, so every shot goes up
       o.c = rand(BALLOON_COLORS);
-      el.innerHTML = `${balloonSvg(o.c)}<span class="k">${k}</span>`;
+      el.innerHTML = `${balloonSvg(o.c)}<span class="k">${w}</span>`;
       const fromLeft = Math.random() < .5;
       o.x = fromLeft ? -110 : W;
-      o.vx = (fromLeft ? 1 : -1) * (90 + Math.random() * 30) * speed;
+      o.vx = (fromLeft ? 1 : -1) * (90 + Math.random() * 30) * speed / Math.sqrt(lenF);
       o.baseY = 10 + Math.random() * H * .4;
       o.t = Math.random() * 6;
     } else {
-      el.innerHTML = `<span class="e">${rand(FRUITS)}</span><span class="k">${k}</span>`;
-      o.g = 280 * speed * m; // air time scales ~1/m
+      el.innerHTML = `<span class="e">${rand(FRUITS)}</span><span class="k">${w}</span>`;
+      o.g = 280 * speed * m / (lenF * lenF); // air time scales ~lenF/m
       o.vy = -Math.sqrt(2 * o.g * H * (.55 + Math.random() * .25)); // peaks 55–80% up the screen
       o.vx = (W / 2 - o.x) * (.02 + Math.random() * .08); // slight drift inward, stays spread out
       o.r = 0; o.spin = (Math.random() - .5) * 200; o.e = el.firstChild;
     }
+    o.kEl = el.querySelector('.k');
     objs.push(o); st.append(el);
   }
 
@@ -387,14 +526,21 @@ function arcade(lv, idx, kind) {
     el.style.transform = `translate(${bx - 70}px,${by - 7}px) rotate(${ang}rad)`;
     st.append(el); arrows.push({ o, el, x: bx, y: by });
   }
-  function end(win) { alive = false; cancelAnimationFrame(raf); finish(idx, win, s, ` · ${archery ? 'popped' : 'sliced'} ${s.hits}`); }
+  function end(win) { alive = false; cancelAnimationFrame(raf); finish(idx, win, s, ` · ${wpm(s)} WPM · ${archery ? 'popped' : 'sliced'} ${s.hits}`); }
 
   show(); raf = requestAnimationFrame(frame);
   return {
     key(k) {
-      const o = objs.find(o => o.k === k && !o.targeted); // oldest matching target first
-      if (!o) { bad(s); sfx.wrong(); flashKey(k, false); return show(); }
-      flashKey(k, true);
+      if (!lock) { // first letter picks the oldest target starting with it, then you finish that word
+        lock = objs.find(o => !o.targeted && o.w[0] === k) || null;
+        lock?.el.classList.add('lock');
+      }
+      if (!lock || lock.w[lock.i] !== k) { bad(s); sfx.wrong(); flashKey(k, false); return show(); }
+      const o = lock;
+      s.keys++; o.i++; flashKey(k, true);
+      o.kEl.innerHTML = `<u>${o.w.slice(0, o.i)}</u>${o.w.slice(o.i)}`;
+      if (o.i < o.w.length) { sfx.tick(); return show(); }
+      lock = null; o.el.classList.remove('lock');
       archery ? shoot(o) : hit(o);
     },
     stop() { alive = false; cancelAnimationFrame(raf); },
@@ -405,10 +551,11 @@ function arcade(lv, idx, kind) {
 function race(lv, idx) {
   const st = $('#stage'), tx = $('#text'), s = S();
   st.innerHTML = '<div class="finish"></div><div class="lane"></div><div class="car" id="you">🏎️</div><div class="car" id="rival">🚙</div><div id="big"></div>';
-  const text = Array.from({ length: 10 }, () => chunk(lv, 2 + (Math.random() * 3 | 0))).join(' ');
+  const text = raceText(lv);
   tx.classList.remove('hidden');
   tx.innerHTML = [...text].map(c => `<span>${c}</span>`).join('');
-  const spans = tx.children, cps = (.8 + idx * .07) * prog.speed, track = st.clientWidth - 150; // rival: ~10 wpm → ~24 wpm
+  // rival: ~10 wpm at the first level → ~32 wpm at the last (times speed slider and level boost)
+  const spans = tx.children, cps = (.8 + lv.tier * .045) * prog.speed * (lv.boost || 1), track = st.clientWidth - 150;
   const you = $('#you'), rival = $('#rival'), big = $('#big');
   let pos = 0, go = false, t0, last, raf, rev = 0, eng, lead = null;
   const timers = [];
@@ -446,7 +593,7 @@ function race(lv, idx) {
     key(k) {
       if (!go) return;
       if (k === text[pos]) {
-        good(s); spans[pos].className = 'd'; pos++;
+        good(s); s.keys++; spans[pos].className = 'd'; pos++;
         rev = Math.min(rev + 1.2, 12); sfx.tick(); flashKey(k, true); place(you, pos / text.length);
         if (pos === text.length) { show(); return end(true); }
         spans[pos].className = 'c'; hint(text[pos]);
@@ -460,7 +607,7 @@ function race(lv, idx) {
 }
 
 // ---- Flow ----
-let cur = null;
+let cur = null, curLv = null;
 function finish(idx, win, s, extra) {
   cur = null;
   const a = acc(s), stars = win ? (a >= 95 ? 3 : a >= 85 ? 2 : 1) : 0;
@@ -482,12 +629,10 @@ $('#over').onclick = e => { const a = e.target.dataset.a; if (a) a === 'menu' ? 
 function start(i) {
   cur?.stop(); document.activeElement?.blur();
   $('#over').classList.add('hidden'); $('#menu').classList.add('hidden'); $('#play').classList.remove('hidden');
-  const lv = LEVELS[i];
+  const lv = curLv = LEVELS[i];
   drawKb(lv);
-  $('#newkeys').innerHTML = lv.name === 'Review'
-    ? `Review: whole ${lv.row.toLowerCase()}`
-    : 'New keys: ' + lv.fresh.map(k => `<b>${k.toUpperCase()}</b> ${FNAME[FINGERS[k]]}`).join(' · ');
-  $('#newkeys').innerHTML += ` · speed ${prog.speed}×`;
+  const fresh = lv.name === 'Review' ? '' : lv.fresh.map(k => k === 'shift' ? '<b>Shift</b> opposite hand' : `<b>${k.toUpperCase()}</b> ${FNAME[FINGERS[k]]}`).join(' · ');
+  $('#newkeys').innerHTML = (lv.desc ? lv.desc + (fresh ? ` · New: ${fresh}` : '') : `New keys: ${fresh}`) + ` · speed ${prog.speed}×`;
   const st = $('#stage'); st.className = prog.game; st.innerHTML = '';
   $('#text').classList.add('hidden');
   cur = prog.game === 'race' ? race(lv, i) : arcade(lv, i, prog.game);
@@ -497,8 +642,8 @@ function showMenu() {
   cur?.stop(); cur = null;
   $('#over').classList.add('hidden'); $('#play').classList.add('hidden'); $('#menu').classList.remove('hidden');
   document.querySelectorAll('.games button').forEach(b => b.classList.toggle('on', b.dataset.g === prog.game));
-  $('#levels').innerHTML = ROWS.map(([row]) => `<div class="row"><h3>${row}</h3>${LEVELS.map((lv, i) => lv.row !== row ? '' :
-    `<button class="lvl" data-i="${i}" ${i > prog.unlocked ? 'disabled' : ''}>${lv.name}<small>${'★'.repeat(prog.stars[i + '-' + prog.game] || 0)}</small></button>`).join('')}</div>`).join('');
+  $('#levels').innerHTML = [...new Set(LEVELS.map(l => l.stage))].map(stage => `<div class="row"><h3>${stage}</h3>${LEVELS.map((lv, i) => lv.stage !== stage ? '' :
+    `<button class="lvl" data-i="${i}" title="${lv.desc || 'New keys: ' + lv.fresh.join(' ')}" ${i > prog.unlocked ? 'disabled' : ''}>${lv.name}<small>${'★'.repeat(prog.stars[i + '-' + prog.game] || 0)}</small></button>`).join('')}</div>`).join('');
   drawKb(LEVELS[prog.unlocked]);
 }
 $('#levels').onclick = e => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); };
@@ -515,7 +660,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !$('#over').classList.contains('hidden')) return $('#over .on').click();
   if (!cur || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault(); // stop space scrolling / "/" quick-find
-  cur.key(e.key.toLowerCase());
+  cur.key(curLv.caps ? e.key : e.key.toLowerCase()); // case only matters once capitals are taught
 });
 
 showMenu();
