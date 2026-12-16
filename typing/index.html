@@ -26,12 +26,15 @@ button:disabled{opacity:.3;cursor:not-allowed}
 #bar b{font-family:ui-monospace,monospace;color:#ffb703;font-size:20px}
 #hud{display:flex;gap:18px;width:100%;justify-content:space-between;margin-top:10px;font-size:16px}
 #stage{position:relative;width:100%;height:480px;border-radius:16px;overflow:hidden;margin-top:10px}
-#stage.balloon{background:
-  radial-gradient(ellipse 45% 20% at 12% 102%,#1f7a4a 99%,transparent),
-  radial-gradient(ellipse 50% 24% at 92% 104%,#2a9457 99%,transparent),
-  radial-gradient(ellipse 85% 30% at 50% 112%,#3fb86b 99%,transparent),
-  radial-gradient(circle at 82% 22%,#fff6c4 0 42px,#ffd36e99 44px,transparent 95px),
-  linear-gradient(#3b2a8f 0%,#7b4fd8 30%,#ff7eb3 68%,#ffc78a 100%)}
+#stage.balloon{background:#8fd3ff}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.rays{transform-box:fill-box;transform-origin:center;animation:spin 40s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flow{stroke-dasharray:8 18;animation:flow 1.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-26}}
+.bird{position:absolute;left:-60px;animation:drift linear infinite;pointer-events:none}
+.bird svg{display:block;animation:flap .4s ease-in-out infinite alternate}
+@keyframes flap{to{transform:scaleY(-.5)}}
 #bow{position:absolute;width:140px;height:140px;z-index:3;transition:transform .08s;filter:drop-shadow(0 4px 4px #0005)}
 #bow .rest,#bow.fired .pulled,#bow.fired .nock{display:none}
 #bow.fired .rest{display:inline}
@@ -197,6 +200,7 @@ const sfx = {
   tick:   () => tone(1500, .03, 'square', .04),
   honk:   () => { tone(392, .25, 'square', .08); tone(494, .25, 'square', .08); },
   whoosh: () => noise(.4, 'bandpass', 300, 3000, .3),
+  chirp:  () => later([0, 1, 2], 90, () => tone(2600 + Math.random() * 900, .07, 'sine', .035, 4200)),
   twang:  () => { tone(220, .25, 'sawtooth', .06, 110); tone(110, .3, 'triangle', .25, 70); noise(.25, 'bandpass', 2500, 600, .15); },
 };
 function engine() {
@@ -244,7 +248,36 @@ const BOW = `<svg viewBox="-40 -40 80 80" width="140" height="140">
   <line class="rest" x1="-8" y1="-34" x2="-8" y2="34" stroke="#eee" stroke-width="1.5"/>
   <g class="nock"><line x1="-18" y1="0" x2="30" y2="0" stroke="#5b3a1e" stroke-width="2.5"/><polygon points="28,-4 38,0 28,4" fill="#ccc"/></g>
 </svg>`;
-const BALLOON_COLORS = ['#ff4d6d', '#ffbe0b', '#06d6a0', '#4cc9f0', '#9b5de5', '#f15bb5', '#fb8500', '#3a86ff', '#80ed99'];
+// Sunny meadow with a river; drawn bottom-anchored so it fills any stage width
+const tree = (x, y, s) => `<rect x="${x - 3 * s}" y="${y - 6 * s}" width="${6 * s}" height="${14 * s}" fill="#7a4b26"/>
+  <circle cx="${x}" cy="${y - 18 * s}" r="${16 * s}" fill="#2f9e44"/><circle cx="${x - 9 * s}" cy="${y - 10 * s}" r="${11 * s}" fill="#37b24d"/><circle cx="${x + 9 * s}" cy="${y - 11 * s}" r="${11 * s}" fill="#40c057"/>`;
+const SCENE = `<svg class="scene" viewBox="0 0 900 480" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e9bff"/><stop offset=".65" stop-color="#a5e3ff"/><stop offset="1" stop-color="#e3f8ff"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fdcff"/><stop offset="1" stop-color="#1c7ed6"/></linearGradient>
+    <radialGradient id="glow"><stop offset=".4" stop-color="#fff9c4"/><stop offset="1" stop-color="#fff9c4" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="900" height="480" fill="url(#sky)"/>
+  <g transform="translate(110 80)">
+    <circle r="95" fill="url(#glow)"/>
+    <g class="rays" stroke="#ffd43b" stroke-width="6" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) => {
+      const a = i * Math.PI / 6, c = Math.cos(a), s = Math.sin(a);
+      return `<line x1="${54 * c}" y1="${54 * s}" x2="${70 * c}" y2="${70 * s}"/>`;
+    }).join('')}</g>
+    <circle r="42" fill="#ffe066"/><circle r="34" fill="#fff3a3"/>
+  </g>
+  <path d="M0 300 Q140 220 300 280 T620 265 T900 275 V480 H0Z" fill="#b2f2bb"/>
+  <path d="M0 330 Q220 285 460 325 T900 310 V480 H0Z" fill="#69db7c"/>
+  ${tree(60, 336, 1.1)}${tree(110, 330, .8)}${tree(800, 318, 1)}${tree(850, 322, 1.2)}${tree(330, 292, .6)}
+  <path d="M622 316 C585 340 640 362 562 386 C470 414 300 432 150 480 L290 480 C385 446 560 426 652 393 C705 372 612 340 640 316Z" fill="url(#water)"/>
+  <g stroke="#fff" stroke-opacity=".7" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <path class="flow" d="M631 316 C600 342 655 366 607 389 C520 420 360 440 220 480"/>
+    <path class="flow" style="animation-delay:-.8s" d="M636 330 C625 350 640 372 590 395 C500 428 380 450 260 480" stroke-opacity=".4"/>
+  </g>
+  <path d="M0 480 V430 Q120 405 230 440 L250 480Z M700 480 Q760 420 900 430 V480Z" fill="#40c057"/>
+</svg>`;
+const BIRD = '<svg viewBox="0 0 24 10" width="40" height="17"><path d="M1 8 Q6 1 12 7 Q18 1 23 8" stroke="#1d3557" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+const BALLOON_COLORS =['#ff4d6d', '#ffbe0b', '#06d6a0', '#4cc9f0', '#9b5de5', '#f15bb5', '#fb8500', '#3a86ff', '#80ed99'];
 const balloonSvg = c => `<svg viewBox="0 0 90 130" width="110" height="158">
   <path d="M45 102 Q56 116 43 130" stroke="#fff" stroke-opacity=".8" fill="none" stroke-width="1.5"/>
   <polygon points="39,104 51,104 45,95" fill="${c}"/>
@@ -257,9 +290,12 @@ function arcade(lv, idx, kind) {
   const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, GOAL = 25, s = S(), m = prog.speed;
   const archery = kind === 'balloon', bx = W / 2, by = H - 70; // bow center
   const speed = (1 + idx * .05) * m, every = Math.max(archery ? 1 : .7, (archery ? 2 : 1.6) - idx * .05) / m;
-  let lives = 5, objs = [], arrows = [], spawnT = 0, last = performance.now(), raf, alive = true, bow;
+  let lives = 5, objs = [], arrows = [], spawnT = 0, chirpT = 2, last = performance.now(), raf, alive = true, bow;
   if (archery) {
-    st.insertAdjacentHTML('beforeend',
+    st.insertAdjacentHTML('beforeend', SCENE +
+      // [top, seconds to cross, start offset, size]: a small flock plus a couple of loners
+      [[40, 22, -4, 1], [52, 22, -4.6, .8], [34, 22, -5.1, .85], [120, 30, -18, .9], [80, 38, -30, 1.1]].map(([top, dur, delay, sz]) =>
+        `<div class="bird" style="top:${top}px;animation-duration:${dur}s;animation-delay:${delay}s;transform:scale(${sz})">${BIRD}</div>`).join('') +
       [[20, 70, -10], [90, 95, -55], [150, 80, -30]].map(([top, dur, delay]) => `<div class="cloud" style="top:${top}px;animation-duration:${dur}s;animation-delay:${delay}s">☁️</div>`).join('') +
       `<div id="bow" style="left:${bx - 70}px;top:${by - 70}px;transform:rotate(-90deg)">${BOW}</div>`);
     bow = $('#bow');
@@ -298,6 +334,7 @@ function arcade(lv, idx, kind) {
     if (!alive) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if ((spawnT -= dt) <= 0) { spawn(); spawnT = every; }
+    if (archery && (chirpT -= dt) <= 0) { sfx.chirp(); chirpT = 3 + Math.random() * 5; }
     for (const o of [...objs]) {
       if (archery) { // drift sideways with a gentle bob and sway
         o.t += dt; o.x += o.vx * dt; o.y = o.baseY + Math.sin(o.t * 2) * 12;
