@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Typing Arcade</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#141a2e;color:#eef;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding-bottom:30px}
+h1{margin:18px 0 4px}
+.sub{opacity:.75;margin:0 0 6px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:#2a3358;color:#eef}
+button:hover{background:#3a4677}
+button.on{background:#ffb703;color:#141a2e}
+button:disabled{opacity:.3;cursor:not-allowed}
+.hidden{display:none!important}
+#menu{max-width:900px;width:100%;padding:0 16px;text-align:center}
+.games{display:flex;gap:10px;justify-content:center;margin:12px 0 18px}
+.games button{font-size:18px}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap;justify-content:center}
+.row h3{width:100px;margin:0;text-align:right;font-size:15px;opacity:.8}
+.lvl{min-width:84px;font-family:ui-monospace,monospace;font-size:17px}
+.lvl small{display:block;font-size:12px;color:#ffb703;min-height:14px}
+#play{display:flex;flex-direction:column;align-items:center;width:min(900px,96vw)}
+#bar{display:flex;gap:16px;align-items:center;width:100%;margin-top:10px}
+#bar b{font-family:ui-monospace,monospace;color:#ffb703;font-size:20px}
+#hud{display:flex;gap:18px;width:100%;justify-content:space-between;margin-top:10px;font-size:16px}
+#stage{position:relative;width:100%;height:480px;border-radius:16px;overflow:hidden;margin-top:10px}
+#stage.balloon{background:linear-gradient(#5ec8f2,#d4f1ff)}
+#stage.fruit{background:radial-gradient(circle at 50% 40%,#6b4529,#2b1a10)}
+#stage.race{height:240px;background:#444b57}
+.obj{position:absolute;left:0;top:0;width:80px;height:90px;text-align:center}
+.obj .e{font-size:64px;line-height:80px;display:block}
+.obj .k{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:#fff;color:#111;font:bold 22px/30px ui-monospace,monospace;min-width:30px;border-radius:8px;box-shadow:0 2px 4px #0006}
+.balloon .obj .e{font-size:90px;line-height:90px}
+.balloon .obj .k{top:18px;left:46%}
+.fx{position:absolute;pointer-events:none;font-size:64px;line-height:80px;width:80px;height:80px;text-align:center}
+.boom{animation:boom .35s ease-out forwards}
+@keyframes boom{from{transform:scale(.6)}to{transform:scale(1.8);opacity:0}}
+.hl{clip-path:inset(0 50% 0 0);animation:hl .7s ease-in forwards}
+.hr{clip-path:inset(0 0 0 50%);animation:hr .7s ease-in forwards}
+@keyframes hl{to{transform:translate(-50px,130px) rotate(-60deg);opacity:0}}
+@keyframes hr{to{transform:translate(50px,130px) rotate(60deg);opacity:0}}
+.slash::before{content:'';position:absolute;left:-20px;top:38px;width:120px;height:4px;background:#fff;border-radius:2px;box-shadow:0 0 10px #fff;transform:rotate(-25deg)}
+.slash{animation:fade .25s forwards}
+@keyframes fade{to{opacity:0}}
+.float{font:bold 24px system-ui;color:#fff;text-shadow:0 2px 4px #000;white-space:nowrap;width:auto;animation:float .9s forwards}
+@keyframes float{to{transform:translateY(-60px);opacity:0}}
+.lane{position:absolute;left:0;right:0;top:119px;height:3px;background:repeating-linear-gradient(90deg,#fff 0 30px,transparent 30px 60px)}
+.finish{position:absolute;top:0;bottom:0;right:60px;width:24px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/12px 12px}
+.car{position:absolute;font-size:56px;line-height:70px;transform:scaleX(-1);transition:left .1s linear}
+#you{top:30px}#rival{top:140px}
+#big{position:absolute;inset:0;display:grid;place-items:center;font:bold 80px system-ui;color:#ffb703;text-shadow:0 4px 10px #000;pointer-events:none}
+#text{font:28px/1.6 ui-monospace,monospace;white-space:pre-wrap;width:100%;background:#1e2542;padding:14px 20px;border-radius:12px;margin-top:10px;letter-spacing:2px}
+#text .d{color:#6ee7a8}
+#text .c{background:#ffb703;color:#141a2e;border-radius:4px}
+#text .x{background:#e63946;color:#fff}
+#kb{margin:16px 0 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.kr{display:flex;gap:6px}
+.kr:nth-child(2){margin-left:22px}.kr:nth-child(3){margin-left:56px}
+.key{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;font:bold 18px ui-monospace,monospace;background:#232a45;color:#4a5275;position:relative;transition:transform .05s}
+.key.u{color:#141a2e}
+.key.u.f0{background:#f4a3c0}.key.u.f1{background:#ffd166}.key.u.f2{background:#8bd3ff}.key.u.f3{background:#95e39a}
+.key.sp{width:260px;font-size:13px;background:#c9c9d9;color:#141a2e}
+.key.new{outline:3px solid #fff;outline-offset:1px}
+.key.bump::after{content:'';position:absolute;bottom:6px;width:12px;height:2px;background:currentColor}
+.key.next{box-shadow:0 0 0 3px #ffb703,0 0 16px #ffb703}
+.key.press{transform:translateY(3px);filter:brightness(1.25)}
+.key.bad{background:#e63946!important;color:#fff}
+.legend{display:flex;gap:14px;font-size:13px;opacity:.8}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#mute{position:fixed;top:12px;right:12px;font-size:20px}
+#reset{margin-top:14px;background:none;opacity:.5;font-size:13px}
+#over{position:fixed;inset:0;background:#0009;display:grid;place-items:center}
+.card{background:#1e2542;padding:28px 36px;border-radius:16px;text-align:center;min-width:320px}
+.card h2{margin:0 0 6px}
+.stars{font-size:44px;color:#ffb703;letter-spacing:6px}
+.card div:last-child{display:flex;gap:10px;justify-content:center;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>⌨️ Typing Arcade</h1>
+<button id="mute" title="Sound on/off">🔊</button>
+
+<div id="menu">
+  <p class="sub">One row at a time, two mirror keys per level. Pick a game, then a level.</p>
+  <div class="games">
+    <button data-g="race">🏎️ Race</button>
+    <button data-g="fruit">🍉 Fruit Slice</button>
+    <button data-g="balloon">🎈 Balloon Pop</button>
+  </div>
+  <div id="levels"></div>
+</div>
+
+<div id="play" class="hidden">
+  <div id="bar"><button id="back">← Menu (Esc)</button><span id="newkeys"></span></div>
+  <div id="hud"></div>
+  <div id="stage"></div>
+  <div id="text" class="hidden"></div>
+</div>
+
+<div id="kb"></div>
+<div class="legend"><span><i style="background:#f4a3c0"></i>pinky</span><span><i style="background:#ffd166"></i>ring</span><span><i style="background:#8bd3ff"></i>middle</span><span><i style="background:#95e39a"></i>index</span><span>⬜ outline = new keys</span></div>
+<button id="reset">Reset progress</button>
+
+<div id="over" class="hidden"><div class="card"></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const rand = a => a[Math.random() * a.length | 0];
+
+// ---- Levels: each row taught as mirror pairs (same finger, opposite hands), then a row review ----
+const ROWS = [
+  ['Home row',   [['f','j'],['d','k'],['s','l'],['a',';'],['g','h']]],
+  ['Top row',    [['r','u'],['e','i'],['w','o'],['q','p'],['t','y']]],
+  ['Bottom row', [['v','m'],['c',','],['x','.'],['z','/'],['b','n']]],
+];
+const LEVELS = [];
+{
+  const learned = [];
+  for (const [row, pairs] of ROWS) {
+    const rowKeys = [];
+    for (const p of pairs) {
+      rowKeys.push(...p); learned.push(...p);
+      LEVELS.push({ row, name: p.join(' '), fresh: p, pool: [...learned] });
+    }
+    LEVELS.push({ row, name: 'Review', fresh: rowKeys, pool: [...learned] });
+  }
+}
+console.assert(LEVELS.length === 18 && LEVELS[0].pool.join('') === 'fj' && LEVELS[5].pool.length === 10, 'level build broken');
+
+const FINGERS = {};
+['qaz','wsx','edc','rfvtgb','yhnujm','ik,','ol.','p;/'].forEach((ks, i) => { for (const k of ks) FINGERS[k] = i; });
+const FNAME = ['left pinky','left ring','left middle','left index','right index','right middle','right ring','right pinky'];
+
+// 60% new keys, 40% anything learned so far
+const pick = lv => Math.random() < .6 ? rand(lv.fresh) : rand(lv.pool);
+const chunk = (lv, n) => Array.from({ length: n }, () => pick(lv)).join('');
+
+// ---- Progress ----
+const SAVE = 'typing-arcade';
+const prog = Object.assign({ unlocked: 0, stars: {}, game: 'race' }, JSON.parse(localStorage.getItem(SAVE) || '{}'));
+const save = () => localStorage.setItem(SAVE, JSON.stringify(prog));
+
+// ---- Sound (synthesized, no files) ----
+let ac, master, muted = false;
+function A() {
+  if (!ac) { ac = new AudioContext(); master = ac.createGain(); master.connect(ac.destination); }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(freq, dur, type = 'sine', vol = .2, slideTo) {
+  const a = A(), t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur);
+}
+function noise(dur, type, f0, f1, vol) {
+  const a = A(), t = a.currentTime, b = a.createBuffer(1, a.sampleRate * dur | 0, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = b; f.type = type;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f).connect(g).connect(master); s.start(t);
+}
+const later = (fs, gap, fn) => fs.forEach((f, i) => setTimeout(() => fn(f), i * gap));
+const sfx = {
+  hit:    c => tone(440 * 2 ** (Math.min(c, 24) / 12), .08, 'triangle', .12), // pitch climbs with combo
+  pop:    () => { noise(.15, 'bandpass', 2500, 300, .7); tone(700, .1, 'square', .06, 120); },
+  slice:  () => { noise(.2, 'highpass', 600, 7000, .35); setTimeout(() => tone(300, .15, 'sine', .25, 80), 60); },
+  wrong:  () => tone(150, .18, 'sawtooth', .12, 80),
+  miss:   () => tone(500, .4, 'triangle', .15, 110),
+  combo:  () => later([784, 1047, 1319], 70, f => tone(f, .12, 'square', .07)),
+  win:    () => later([523, 659, 784, 1047], 130, f => tone(f, .25, 'triangle', .2)),
+  lose:   () => later([392, 330, 262], 200, f => tone(f, .35, 'triangle', .18)),
+  beep:   hi => tone(hi ? 880 : 440, .18, 'square', .1),
+  tick:   () => tone(1500, .03, 'square', .04),
+  honk:   () => { tone(392, .25, 'square', .08); tone(494, .25, 'square', .08); },
+  whoosh: () => noise(.4, 'bandpass', 300, 3000, .3),
+};
+function engine() {
+  const a = A(), o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
+  o.type = 'sawtooth'; o.frequency.value = 55; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = .05;
+  o.connect(f).connect(g).connect(master); o.start();
+  return {
+    set: v => o.frequency.setTargetAtTime(v, a.currentTime, .05),
+    stop: () => { g.gain.setTargetAtTime(0, a.currentTime, .1); o.stop(a.currentTime + .5); },
+  };
+}
+
+// ---- Shared UI ----
+const S = () => ({ hits: 0, wrong: 0, combo: 0, best: 0 });
+const acc = s => s.hits + s.wrong ? Math.round(100 * s.hits / (s.hits + s.wrong)) : 100;
+const good = s => { s.hits++; s.combo++; s.best = Math.max(s.best, s.combo); };
+const bad = s => { s.wrong++; s.combo = 0; };
+const hud = (...items) => $('#hud').innerHTML = items.map(t => `<span>${t}</span>`).join('');
+
+function drawKb(lv) {
+  $('#kb').innerHTML = ['qwertyuiop', 'asdfghjkl;', 'zxcvbnm,./'].map(r => `<div class="kr">${[...r].map(k => {
+    const f = FINGERS[k];
+    return `<div class="key f${f < 4 ? f : 7 - f}${lv.pool.includes(k) ? ' u' : ''}${lv.fresh.includes(k) ? ' new' : ''}${'fj'.includes(k) ? ' bump' : ''}" data-k="${k}">${k}</div>`;
+  }).join('')}</div>`).join('') + '<div class="kr"><div class="key sp" data-k=" ">space</div></div>';
+}
+const keyEl = k => document.querySelector(`.key[data-k="${CSS.escape(k)}"]`);
+function flashKey(k, ok) {
+  const el = keyEl(k); if (!el) return;
+  el.classList.add(ok ? 'press' : 'bad');
+  setTimeout(() => el.classList.remove('press', 'bad'), 150);
+}
+function hint(k) {
+  document.querySelectorAll('.key.next').forEach(e => e.classList.remove('next'));
+  if (k != null) keyEl(k)?.classList.add('next');
+}
+
+// ---- Fruit Slice + Balloon Pop (same loop, different physics) ----
+const FRUITS = ['🍉','🍊','🍎','🍋','🍇','🍓','🍑','🍍','🥝','🍌','🥭','🍒'];
+function arcade(lv, idx, kind) {
+  const st = $('#stage'), W = st.clientWidth, H = st.clientHeight, GOAL = 25, s = S();
+  const speed = 1 + idx * .05, every = Math.max(.7, 1.6 - idx * .05);
+  let lives = 5, objs = [], spawnT = 0, last = performance.now(), raf, alive = true;
+  const show = () => hud(lv.name.toUpperCase(), '❤️'.repeat(lives) + '🖤'.repeat(5 - lives), `${s.hits} / ${GOAL}`, `${acc(s)}% accuracy`, `combo ${s.combo}`);
+  const remove = o => { objs.splice(objs.indexOf(o), 1); o.el.remove(); };
+  const fx = (o, html, cls, ms) => {
+    const d = document.createElement('div');
+    d.className = 'fx ' + cls; d.style.left = o.x + 'px'; d.style.top = o.y + 'px'; d.innerHTML = html;
+    st.append(d); setTimeout(() => d.remove(), ms);
+  };
+
+  function spawn() {
+    const k = pick(lv), el = document.createElement('div'), o = { k, el, x: 30 + Math.random() * (W - 120), y: H };
+    el.className = 'obj';
+    if (kind === 'balloon') {
+      el.innerHTML = `<span class="e" style="filter:hue-rotate(${Math.random() * 360 | 0}deg)">🎈</span><span class="k">${k}</span>`;
+      o.vy = -(45 + Math.random() * 15) * speed;
+    } else {
+      el.innerHTML = `<span class="e">${rand(FRUITS)}</span><span class="k">${k}</span>`;
+      o.g = 280 * speed;
+      o.vy = -Math.sqrt(2 * o.g * H * (.55 + Math.random() * .25)); // peaks 55–80% up the screen
+      o.vx = (W / 2 - o.x) * (.02 + Math.random() * .08); // slight drift inward, stays spread out
+      o.r = 0; o.spin = (Math.random() - .5) * 200; o.e = el.firstChild;
+    }
+    objs.push(o); st.append(el);
+  }
+
+  function frame(now) {
+    if (!alive) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if ((spawnT -= dt) <= 0) { spawn(); spawnT = every; }
+    for (const o of [...objs]) {
+      if (o.g) { o.vy += o.g * dt; o.x += o.vx * dt; o.r += o.spin * dt; o.e.style.transform = `rotate(${o.r}deg)`; }
+      o.y += o.vy * dt;
+      o.el.style.transform = `translate(${o.x}px,${o.y}px)`;
+      if (o.g ? o.vy > 0 && o.y > H : o.y < -100) {
+        remove(o); lives--; s.combo = 0; sfx.miss(); show();
+        if (!lives) return end(false);
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function end(win) { alive = false; cancelAnimationFrame(raf); finish(idx, win, s, ` · ${kind === 'balloon' ? 'popped' : 'sliced'} ${s.hits}`); }
+
+  show(); raf = requestAnimationFrame(frame);
+  return {
+    key(k) {
+      const o = objs.find(o => o.k === k); // oldest matching target first
+      if (!o) { bad(s); sfx.wrong(); flashKey(k, false); return show(); }
+      remove(o); good(s); flashKey(k, true); sfx.hit(s.combo);
+      if (kind === 'balloon') { sfx.pop(); fx(o, '💥', 'boom', 350); }
+      else { sfx.slice(); const e = o.e.textContent; fx(o, e, 'hl', 700); fx(o, e, 'hr', 700); fx(o, '', 'slash', 250); }
+      if (s.combo % 10 === 0) { sfx.combo(); fx(o, `${s.combo} combo!`, 'float', 900); }
+      show();
+      if (s.hits >= GOAL) end(true);
+    },
+    stop() { alive = false; cancelAnimationFrame(raf); },
+  };
+}
+
+// ---- Race ----
+function race(lv, idx) {
+  const st = $('#stage'), tx = $('#text'), s = S();
+  st.innerHTML = '<div class="finish"></div><div class="lane"></div><div class="car" id="you">🏎️</div><div class="car" id="rival">🚙</div><div id="big"></div>';
+  const text = Array.from({ length: 10 }, () => chunk(lv, 2 + (Math.random() * 3 | 0))).join(' ');
+  tx.classList.remove('hidden');
+  tx.innerHTML = [...text].map(c => `<span>${c}</span>`).join('');
+  const spans = tx.children, cps = .8 + idx * .07, track = st.clientWidth - 150; // rival: ~10 wpm → ~24 wpm
+  const you = $('#you'), rival = $('#rival'), big = $('#big');
+  let pos = 0, go = false, t0, last, raf, rev = 0, eng, lead = null;
+  const timers = [];
+  const place = (el, p) => el.style.left = (10 + p * track) + 'px';
+  const show = () => hud(`${lv.name.toUpperCase()} · 🏎️ you vs 🚙 rival`, `${Math.round(100 * pos / text.length)}%`, `${acc(s)}% accuracy`, `combo ${s.combo}`);
+
+  ['3', '2', '1', 'GO!'].forEach((n, i) => timers.push(setTimeout(() => {
+    big.textContent = n; sfx.beep(i === 3);
+    if (i < 3) return;
+    go = true; t0 = last = performance.now(); eng = engine();
+    spans[0].className = 'c'; hint(text[0]);
+    raf = requestAnimationFrame(frame);
+    timers.push(setTimeout(() => big.textContent = '', 600));
+  }, i * 700)));
+
+  function frame(now) {
+    const dt = (now - last) / 1000; last = now;
+    rev -= rev * 2.5 * dt; eng.set(55 + rev * 22); // engine revs while you type
+    const rp = Math.min(1, (now - t0) / 1000 * cps / text.length);
+    place(rival, rp);
+    const diff = pos / text.length - rp;
+    const l = diff > .03 ? true : diff < -.03 ? false : lead;
+    if (lead !== null && l !== lead) l ? sfx.whoosh() : sfx.honk();
+    lead = l;
+    if (rp >= 1) return end(false);
+    raf = requestAnimationFrame(frame);
+  }
+  function end(win) {
+    go = false; cancelAnimationFrame(raf); eng.stop(); hint(null);
+    finish(idx, win, s, ` · ${Math.round(pos / 5 / ((performance.now() - t0) / 60000))} WPM`);
+  }
+
+  place(you, 0); place(rival, 0); show();
+  return {
+    key(k) {
+      if (!go) return;
+      if (k === text[pos]) {
+        good(s); spans[pos].className = 'd'; pos++;
+        rev = Math.min(rev + 1.2, 12); sfx.tick(); flashKey(k, true); place(you, pos / text.length);
+        if (pos === text.length) { show(); return end(true); }
+        spans[pos].className = 'c'; hint(text[pos]);
+      } else {
+        bad(s); spans[pos].className = 'c x'; sfx.wrong(); flashKey(k, false);
+      }
+      show();
+    },
+    stop() { go = false; timers.forEach(clearTimeout); cancelAnimationFrame(raf); eng?.stop(); hint(null); },
+  };
+}
+
+// ---- Flow ----
+let cur = null;
+function finish(idx, win, s, extra) {
+  cur = null;
+  const a = acc(s), stars = win ? (a >= 95 ? 3 : a >= 85 ? 2 : 1) : 0;
+  if (win) {
+    sfx.win();
+    prog.unlocked = Math.max(prog.unlocked, Math.min(idx + 1, LEVELS.length - 1));
+    const k = idx + '-' + prog.game; prog.stars[k] = Math.max(prog.stars[k] || 0, stars); save();
+  } else sfx.lose();
+  const hasNext = win && idx < LEVELS.length - 1;
+  $('#over .card').innerHTML = `<h2>${win ? 'Level complete!' : 'So close, try again!'}</h2>
+    <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+    <p>${a}% accuracy · best combo ${s.best}${extra}</p>
+    <div>${hasNext ? `<button class="on" data-a="${idx + 1}">Next level ⏎</button><button data-a="${idx}">Retry</button>`
+                   : `<button class="on" data-a="${idx}">Retry ⏎</button>`}<button data-a="menu">Menu</button></div>`;
+  $('#over').classList.remove('hidden');
+}
+$('#over').onclick = e => { const a = e.target.dataset.a; if (a) a === 'menu' ? showMenu() : start(+a); };
+
+function start(i) {
+  cur?.stop(); document.activeElement?.blur();
+  $('#over').classList.add('hidden'); $('#menu').classList.add('hidden'); $('#play').classList.remove('hidden');
+  const lv = LEVELS[i];
+  drawKb(lv);
+  $('#newkeys').innerHTML = lv.name === 'Review'
+    ? `Review: whole ${lv.row.toLowerCase()}`
+    : 'New keys: ' + lv.fresh.map(k => `<b>${k.toUpperCase()}</b> ${FNAME[FINGERS[k]]}`).join(' · ');
+  const st = $('#stage'); st.className = prog.game; st.innerHTML = '';
+  $('#text').classList.add('hidden');
+  cur = prog.game === 'race' ? race(lv, i) : arcade(lv, i, prog.game);
+}
+
+function showMenu() {
+  cur?.stop(); cur = null;
+  $('#over').classList.add('hidden'); $('#play').classList.add('hidden'); $('#menu').classList.remove('hidden');
+  document.querySelectorAll('.games button').forEach(b => b.classList.toggle('on', b.dataset.g === prog.game));
+  $('#levels').innerHTML = ROWS.map(([row]) => `<div class="row"><h3>${row}</h3>${LEVELS.map((lv, i) => lv.row !== row ? '' :
+    `<button class="lvl" data-i="${i}" ${i > prog.unlocked ? 'disabled' : ''}>${lv.name}<small>${'★'.repeat(prog.stars[i + '-' + prog.game] || 0)}</small></button>`).join('')}</div>`).join('');
+  drawKb(LEVELS[prog.unlocked]);
+}
+$('#levels').onclick = e => { const b = e.target.closest('.lvl'); if (b && !b.disabled) start(+b.dataset.i); };
+document.querySelectorAll('.games button').forEach(b => b.onclick = () => { prog.game = b.dataset.g; save(); showMenu(); });
+$('#back').onclick = showMenu;
+$('#mute').onclick = () => { muted = !muted; A(); master.gain.value = muted ? 0 : 1; $('#mute').textContent = muted ? '🔇' : '🔊'; };
+$('#reset').onclick = () => { if (confirm('Reset all progress?')) { localStorage.removeItem(SAVE); location.reload(); } };
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return showMenu();
+  if (e.key === 'Enter' && !$('#over').classList.contains('hidden')) return $('#over .on').click();
+  if (!cur || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); // stop space scrolling / "/" quick-find
+  cur.key(e.key.toLowerCase());
+});
+
+showMenu();
+</script>
+</body>
+</html>
