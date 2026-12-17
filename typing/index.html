@@ -171,16 +171,13 @@ const shifted = ch => ch in SHIFTED || ch !== ch.toLowerCase();
 
 // ---- Curriculum: beginner → advanced, in teaching order ----
 const LEVELS = [];
-// Key drills: mirror pairs (same finger, opposite hands) then a review; keys accumulate across groups
+// Key drills: mirror pairs (same finger, opposite hands) then a review of the whole row.
+// Each drill uses only its own keys so new letters get focused practice; rows mix from the Words stage on.
 function keyDrills(groups, tier) {
-  const learned = [];
   for (const [stage, pairs] of groups) {
-    const all = [];
-    for (const p of pairs) {
-      all.push(...p); learned.push(...p);
-      LEVELS.push({ stage, name: p.join(' '), fresh: p, pool: [...learned], tier: tier++ });
-    }
-    LEVELS.push({ stage, name: 'Review', desc: `Review: every ${stage.toLowerCase()} key`, fresh: all, pool: [...learned], tier: tier++ });
+    for (const p of pairs) LEVELS.push({ stage, name: p.join(' '), fresh: p, pool: p, tier: tier++ });
+    const row = pairs.flat();
+    LEVELS.push({ stage, name: 'Review', desc: `Review: every ${stage.toLowerCase()} key`, fresh: row, pool: row, tier: tier++ });
   }
 }
 let tier = 18;
@@ -251,11 +248,10 @@ add('Mastery', [
     lv.pool.forEach(k => seen.add(k));
   }
 }
-console.assert(LEVELS[0].pool.join('') === 'fj' && LEVELS[5].pool.length === 10 && LEVELS[17].pool.length === 30
+console.assert(LEVELS[0].pool.join('') === 'fj' && LEVELS[5].pool.length === 10 && LEVELS[6].pool.join('') === 'ru' && LEVELS[17].pool.join('') === 'vmc,x.z/bn'
   && LEVELS.every(l => l.pool.every(k => k === 'shift' || k in FINGERS)), 'level build broken: a level uses a key the keyboard lacks');
 
-// 60% new keys, 40% anything learned so far
-const pick = lv => Math.random() < .6 ? rand(lv.fresh) : rand(lv.pool);
+const pick = lv => rand(lv.fresh); // drills: only the level's own keys
 const chunk = (lv, n) => Array.from({ length: n }, () => pick(lv)).join('');
 const isDrill = lv => !lv.words && !lv.sentences;
 const target = lv => lv.words ? rand(lv.words) : lv.sentences ? rand(rand(lv.sentences).split(' ')) : pick(lv);
